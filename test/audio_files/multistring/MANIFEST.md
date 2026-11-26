@@ -35,3 +35,28 @@ about -32 dB.
 Made from six stereo WAVs, one per string (left and right the same to
 -56 dBFS): each channel is its file's left channel, bit for bit. The file
 carries the tuning in its own tags (`TUNING`, `CHANNELS`).
+
+### `lauro_natalia_std.flac`
+
+Antonio Lauro's Vals Venezolano No. 3, "Natalia", the opening, played on
+a classical guitar in standard tuning: Cycfi's own recording and
+performance. 44.1 kHz, 24-bit, 23 s, six channels. The six string files
+as recorded, under one gain of +6.6 dB on every channel, which brings the
+loudest peak to that of `nu_v2_mittino_nst.flac` (-5.7 dBFS); the balance
+between strings is the recording's (the treble strings peak highest).
+Noise floor about -85 to -91 dBFS. The crosstalk is left in, and it is
+strong: an inverted copy at -19 to -31 dB between almost every pair,
+far strings included, the low E into every string.
+
+| channel | string | note | base (Hz) | peak (dBFS) |
+|---------|--------|------|-----------|-------------|
+| 1       | 1      | E4   | 329.63    | -6.6        |
+| 2       | 2      | B3   | 246.94    | -5.7        |
+| 3       | 3      | G3   | 196.00    | -6.3        |
+| 4       | 4      | D3   | 146.83    | -11.9       |
+| 5       | 5      | A2   | 110.00    | -12.8       |
+| 6       | 6      | E2   | 82.41     | -9.7        |
+
+The notes are known, so it can grade transcription: a tablature of the
+piece gives the string and fret of every note.
+
