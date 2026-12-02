@@ -19,4 +19,10 @@ endif()
 # Experiments sit between the tests and the examples: programs that try
 # ideas on Q's parts against data, rendering for the ear. They are not
 # tutorials and not built by default (Q_BUILD_EXPERIMENTS).
+add_subdirectory(waveguide_midi_2)
 add_subdirectory(whammy)
+
+# A QPlug instrument: built when QPlug is (Q_BUILD_PLUG).
+if (TARGET q_plug)
+   add_subdirectory(waveguide_live)
+endif()
