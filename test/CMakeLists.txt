@@ -85,7 +85,8 @@ set(APP_SOURCES
    synth/va/osc_saw.cpp
    synth/va/osc_triangle.cpp
    synth/osc_sample_hold.cpp
-   synth/waveguide.cpp
+   synth/exciter.cpp
+   synth/string_waveguide.cpp
    synth/waveguide_junction.cpp
 
    synth/gen/gen_sin_cos.cpp
@@ -163,6 +164,7 @@ set(APP_SOURCES
    fft/spectral_peaks.cpp
    fx/varispeed_tap.cpp
    fx/transient_detector.cpp
+   fx/velocity_curve.cpp
    fx/bacf_pitch_shifter.cpp
    fx/lattice.cpp
    fx/formant_corrector.cpp
@@ -230,6 +232,7 @@ add_test(NAME test_phase_tracker COMMAND test_phase_tracker)
 add_test(NAME test_spectral_peaks COMMAND test_spectral_peaks)
 add_test(NAME test_varispeed_tap COMMAND test_varispeed_tap)
 add_test(NAME test_transient_detector COMMAND test_transient_detector)
+add_test(NAME test_velocity_curve COMMAND test_velocity_curve)
 add_test(NAME test_bacf_pitch_shifter COMMAND test_bacf_pitch_shifter)
 add_test(NAME test_lattice COMMAND test_lattice)
 add_test(NAME test_formant_corrector COMMAND test_formant_corrector)
@@ -374,5 +377,6 @@ add_test(NAME test_dx_patcher_voice COMMAND test_dx_patcher_voice)
 add_test(NAME test_dx_patcher COMMAND test_dx_patcher)
 add_test(NAME test_dx_sysex COMMAND test_dx_sysex)
 add_test(NAME test_osc_sample_hold COMMAND test_osc_sample_hold)
-add_test(NAME test_waveguide COMMAND test_waveguide)
+add_test(NAME test_exciter COMMAND test_exciter)
+add_test(NAME test_string_waveguide COMMAND test_string_waveguide)
 add_test(NAME test_waveguide_junction COMMAND test_waveguide_junction)

@@ -8,6 +8,7 @@
 
 #include <q/support/base.hpp>
 #include <q/utility/interpolation_primitives.hpp>
+#include <cmath>
 
 namespace cycfi::q
 {
@@ -39,6 +40,29 @@ namespace cycfi::q
       }
 
       float _y1, _y2;
+   };
+
+   ////////////////////////////////////////////////////////////////////////////
+   // A velocity curve: 0 to 1 onto 0 to 1, (exp(k v) - 1) / (exp(k) - 1).
+   // k = 0 is linear, above 0 exponential (soft picks softer), below 0 the
+   // reverse. A level coded in dB over 0 to 1 (-96 to 0 dB, say) is the
+   // curve at k = 96 ln(10) / 20, about 11.05.
+   ////////////////////////////////////////////////////////////////////////////
+   struct velocity_curve
+   {
+      explicit velocity_curve(float k = 0)
+       : _k{k}
+       , _d{std::exp(k) - 1}
+      {}
+
+      float operator()(float v) const
+      {
+         if (std::abs(_k) < 1e-6f)
+            return v;
+         return (std::exp(_k * v) - 1) / _d;
+      }
+
+      float _k, _d;
    };
 }
 

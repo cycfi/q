@@ -7,7 +7,7 @@
 #include <infra/catch.hpp>
 
 #include <q/support/literals.hpp>
-#include <q/synth/waveguide.hpp>
+#include <q/synth/string_waveguide.hpp>
 #include <q/synth/waveguide_junction.hpp>
 
 #include <array>
@@ -77,7 +77,7 @@ TEST_CASE("A stiff port makes the others reflect inverted")
 
 TEST_CASE("Joined to a rigid port, a waveguide rings as if it ended there")
 {
-   q::waveguide alone{110_Hz, sps}, joined{110_Hz, sps};
+   q::string_waveguide alone{110_Hz, sps}, joined{110_Hz, sps};
    for (auto* w : {&alone, &joined})
       w->pluck(0.2f);
    q::waveguide_junction j{2};
@@ -102,8 +102,8 @@ TEST_CASE("A body drains a string, and moves a string tuned with it")
    auto run = [](float b_hz, std::vector<float>& a_out,
                  std::vector<float>& b_out)
    {
-      q::waveguide a{82_Hz, sps, 4_s}, b{82_Hz, sps, 4_s};
-      q::waveguide body{98_Hz, sps, 100_ms};
+      q::string_waveguide a{82_Hz, sps, 4_s}, b{82_Hz, sps, 4_s};
+      q::string_waveguide body{98_Hz, sps, 100_ms};
       a.frequency(196_Hz);
       b.frequency(q::frequency{b_hz});
       a.pluck(0.2f);
@@ -127,7 +127,7 @@ TEST_CASE("A body drains a string, and moves a string tuned with it")
    run(196.0f, a1, b1);
    run(207.65f, a2, b2);
 
-   q::waveguide solo{82_Hz, sps, 4_s};
+   q::string_waveguide solo{82_Hz, sps, 4_s};
    solo.frequency(196_Hz);
    solo.pluck(0.2f);
    std::vector<float> s(static_cast<std::size_t>(sps));

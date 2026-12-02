@@ -7,7 +7,7 @@
 #include <infra/catch.hpp>
 
 #include <q/support/literals.hpp>
-#include <q/synth/waveguide.hpp>
+#include <q/synth/string_waveguide.hpp>
 #include <q/synth/gen/noise_gen.hpp>
 
 #include <algorithm>
@@ -24,7 +24,7 @@ namespace
 
    // A plain pluck: one period of white noise.
    std::vector<float> ring(
-      q::waveguide& s, float hz, std::size_t n)
+      q::string_waveguide& s, float hz, std::size_t n)
    {
       q::white_noise_gen noise;
       auto const burst = std::size_t(sps / hz);
@@ -77,14 +77,14 @@ namespace
 
 TEST_CASE("An excitation is heard on the sample it arrives")
 {
-   q::waveguide s{110_Hz, sps};
+   q::string_waveguide s{110_Hz, sps};
    CHECK(s(1.0f) == 1.0f);
    CHECK(s(0.0f) == 0.0f);        // the loop has not come round yet
 }
 
 TEST_CASE("Silence stays silent, and reset clears the string")
 {
-   q::waveguide s{110_Hz, sps};
+   q::string_waveguide s{110_Hz, sps};
    for (int i = 0; i != 1000; ++i)
       REQUIRE(s(0.0f) == 0.0f);
 
@@ -98,7 +98,7 @@ TEST_CASE("It rings at its frequency")
 {
    for (double hz : {82.41, 110.0, 196.0, 329.63, 659.26, 1318.5})
    {
-      q::waveguide s{80_Hz, sps};
+      q::string_waveguide s{80_Hz, sps};
       s.frequency(q::frequency{hz});
       auto const x = ring(s, float(hz), std::size_t(sps));
       auto const p0 = sps / hz;
@@ -112,7 +112,7 @@ TEST_CASE("It rings at its frequency")
 
 TEST_CASE("It retunes while it rings")
 {
-   q::waveguide s{80_Hz, sps};
+   q::string_waveguide s{80_Hz, sps};
    s.frequency(110_Hz);
    auto x = ring(s, 110, std::size_t(0.3 * sps));
    s.frequency(220_Hz);
@@ -129,7 +129,7 @@ TEST_CASE("It decays by its T60")
    // At 110 Hz the average's own loss is small at the fundamental; the
    // level a second later is 60 dB down, give or take the higher
    // harmonics dying faster.
-   q::waveguide s{80_Hz, sps, 1_s};
+   q::string_waveguide s{80_Hz, sps, 1_s};
    s.frequency(110_Hz);
    auto const x = ring(s, 110, std::size_t(1.5 * sps));
    auto const a = rms_db(x, std::size_t(0.2 * sps), 4800);
@@ -161,7 +161,7 @@ namespace
       return {x.size(), 0.0f};
    }
 
-   std::vector<float> impulse(q::waveguide& s, std::size_t n)
+   std::vector<float> impulse(q::string_waveguide& s, std::size_t n)
    {
       std::vector<float> out(n);
       for (std::size_t i = 0; i != n; ++i)
@@ -176,7 +176,7 @@ TEST_CASE("A pluck point reflects off the bridge inverted")
    // 0.2 is 44 samples from the bridge. The half going to the bridge comes
    // back inverted after 44 samples; the half going to the fret returns
    // upright after it reflects at both ends, about a period less 44.
-   q::waveguide s{110_Hz, sps};
+   q::string_waveguide s{110_Hz, sps};
    s.pluck(0.2f);
    auto const x = impulse(s, 1000);
    auto const first = arrival(x, 0, 0.05f);
@@ -188,11 +188,11 @@ TEST_CASE("A pluck point reflects off the bridge inverted")
    CHECK(second.second > 0);
 }
 
-TEST_CASE("A fret moves neither the pluck point nor the pickup")
+TEST_CASE("A fret does not move the pluck point")
 {
    // Up an octave the string is half as long, but the pluck point is
    // still 44 samples from the bridge.
-   q::waveguide s{110_Hz, sps};
+   q::string_waveguide s{110_Hz, sps};
    s.pluck(0.2f);
    s.frequency(220_Hz);
    auto const x = impulse(s, 1000);
@@ -201,23 +201,21 @@ TEST_CASE("A fret moves neither the pluck point nor the pickup")
    CHECK(std::abs(float(second.first) - (sps / 220.0f - 44)) <= 2.0f);
 }
 
-TEST_CASE("It rings at its frequency wherever it is plucked and read")
+TEST_CASE("It rings at its frequency wherever it is plucked")
 {
-   using rd = q::waveguide::readout;
-   for (auto r : {rd::near_end, rd::rail, rd::displacement})
+   for (float pluck : {0.0f, 0.0386f, 0.145f})
    {
       for (double hz : {110.0, 220.0, 330.0})
       {
-         q::waveguide s{110_Hz, sps};
-         s.pluck(0.145f);
-         s.pickup(0.0386f, r);
+         q::string_waveguide s{110_Hz, sps};
+         s.pluck(pluck);
          s.frequency(q::frequency{hz});
          auto const x = ring(s, float(hz), std::size_t(sps));
          auto const p0 = sps / hz;
          auto const p = period(x, std::size_t(0.2 * sps), 4096,
             0.8 * p0, 1.2 * p0);
          auto const c = cents(sps / p, hz);
-         INFO("readout " << int(r) << ", " << hz << " Hz: " << c << " cents");
+         INFO("pluck " << pluck << ", " << hz << " Hz: " << c << " cents");
          CHECK(std::abs(c) < 0.5);
       }
    }
@@ -225,7 +223,7 @@ TEST_CASE("It rings at its frequency wherever it is plucked and read")
 
 TEST_CASE("A place the string is too short for is held where it fits")
 {
-   q::waveguide s{110_Hz, sps};
+   q::string_waveguide s{110_Hz, sps};
    s.pluck(0.9f);
    s.frequency(880_Hz);
    auto const x = ring(s, 880, 4800);
@@ -259,7 +257,7 @@ TEST_CASE("Tuning does not dull the highs")
 {
    // No lowpass (loss 0) and a very long decay: the band from 4 to 8 kHz
    // should keep its level, the allpass passing it whole.
-   q::waveguide s{100_Hz, sps, q::duration{1000.0}};
+   q::string_waveguide s{100_Hz, sps, q::duration{1000.0}};
    s.loss(0.0f);
    s.frequency(q::frequency{123.4});
    std::vector<float> x(static_cast<std::size_t>(sps));
@@ -275,7 +273,7 @@ TEST_CASE("It rings at its frequency with a one-pole loss")
 {
    for (double hz : {82.41, 196.0, 659.26})
    {
-      q::waveguide s{80_Hz, sps};
+      q::string_waveguide s{80_Hz, sps};
       s.loss(0.1f);
       s.frequency(q::frequency{hz});
       auto const x = ring(s, float(hz), std::size_t(sps));
@@ -295,7 +293,7 @@ TEST_CASE("Stiffness sets the partials sharp")
    // phase advance of a complex demodulation near its expected place.
    float const b = 1e-4f;
    double const f0 = 110.0;
-   q::waveguide s{100_Hz, sps, q::duration{20.0}};
+   q::string_waveguide s{100_Hz, sps, q::duration{20.0}};
    s.stiffness(b);
    s.frequency(q::frequency{f0});
    std::vector<float> x(static_cast<std::size_t>(1.5 * sps));
