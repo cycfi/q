@@ -47,7 +47,7 @@ jobs:
       matrix:
         config:
         - name: "ASan macOS"
-          os: macos-latest
+          os: macos-15
           sanitizer: address
         - name: "ASan Windows"
           os: windows-latest
@@ -56,7 +56,7 @@ jobs:
           os: ubuntu-latest
           sanitizer: address
         - name: "TSan macOS"
-          os: macos-latest
+          os: macos-15
           sanitizer: thread
         - name: "TSan Linux"
           os: ubuntu-latest
