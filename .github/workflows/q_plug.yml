@@ -48,7 +48,7 @@ jobs:
       matrix:
         config:
         - name: "macOS Quartz2D"
-          os: macos-latest
+          os: macos-15
         - name: "Windows Direct2D MSVC"
           os: windows-latest
         - name: "Linux Cairo X11 GCC"
@@ -187,7 +187,7 @@ jobs:
       matrix:
         config:
         - name: "macOS Quartz2D"
-          os: macos-latest
+          os: macos-15
         - name: "Windows Direct2D MSVC"
           os: windows-latest
         - name: "Linux Cairo X11 GCC"
