@@ -100,3 +100,33 @@ TEST_CASE("ar: attack()/release() match the constructor's coefficients")
    CHECK(env._attack == ref._attack);
    CHECK(env._release == ref._release);
 }
+
+TEST_CASE("ar: very short attack and release stay finite and in range")
+{
+   // Regression: the coefficient used to come from fast_exp3, which goes
+   // negative and then below -1 for -2/(sps*dur) this far out, so 10 us at
+   // 48 kHz gave an unstable pole that blew up to +/-inf within ~50 samples.
+   auto check = [](q::ar_envelope_follower& env)
+   {
+      for (int i = 0; i != 4800; ++i)
+      {
+         float s = (i / 7) % 2 ? 1.0f : 0.0f;   // input confined to [0, 1]
+         float v = env(s);
+         REQUIRE(std::isfinite(v));
+         REQUIRE(v >= 0.0f);
+         REQUIRE(v <= 1.0f);
+      }
+   };
+
+   auto env = q::ar_envelope_follower{10_us, 10_us, sps};
+   check(env);
+
+   auto configured = q::ar_envelope_follower{10_ms, 50_ms, sps};
+   configured.config(10_us, 10_us, sps);
+   check(configured);
+
+   auto mutated = q::ar_envelope_follower{10_ms, 50_ms, sps};
+   mutated.attack(10_us, sps);
+   mutated.release(10_us, sps);
+   check(mutated);
+}

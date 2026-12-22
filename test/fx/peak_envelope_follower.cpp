@@ -98,3 +98,29 @@ TEST_CASE("peak: release() mutator changes the rate")
    CHECK(vf == Approx(std::exp(-2.0f)).epsilon(0.02));    // 1x its release
    CHECK(vs > vf);                                        // slower decay
 }
+
+TEST_CASE("peak: very short release stays finite and in range")
+{
+   // Regression: the coefficient used to come from fast_exp3, which goes
+   // negative and then below -1 for -2/(sps*dur) this far out, so 10 us at
+   // 48 kHz drove the output negative on non-negative input and then let it
+   // blow up.
+   auto check = [](q::peak_envelope_follower& env)
+   {
+      for (int i = 0; i != 4800; ++i)
+      {
+         float s = (i / 7) % 2 ? 1.0f : 0.0f;   // input confined to [0, 1]
+         float v = env(s);
+         REQUIRE(std::isfinite(v));
+         REQUIRE(v >= 0.0f);
+         REQUIRE(v <= 1.0f);
+      }
+   };
+
+   auto env = q::peak_envelope_follower{10_us, sps};
+   check(env);
+
+   auto mutated = q::peak_envelope_follower{50_ms, sps};
+   mutated.release(10_us, sps);
+   check(mutated);
+}
