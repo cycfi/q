@@ -2,6 +2,8 @@
 
 include::../../common.adoc[]
 
+CAUTION: {unstable}
+
 == Overview
 
 `smoothed` provides a gradual slide to value for parameters that can change fast and thus cause artefacts. It allows for usage of different filters for different behaviour, such as the one-pole lowpass (`q::one_pole_lowpass`), Cytomic's (Andrew Simper) dynamic smoother (`q::dynamic_smoother`) or any other filter that complies to the same standard. 
