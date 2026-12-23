@@ -37,7 +37,7 @@ jobs:
           cc: "gcc"
           cxx: "g++"
         - name: "macOS Latest Clang"
-          os: macos-15
+          os: macos-15-intel
           cpp_version: 20
           cc: "clang"
           cxx: "clang++"

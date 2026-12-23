@@ -41,13 +41,13 @@ jobs:
       matrix:
         config:
         - name: "macOS Skia"
-          os: macos-15
+          os: macos-15-intel
           backend: ELEMENTS_SKIA
         - name: "macOS Cairo"
-          os: macos-15
+          os: macos-15-intel
           backend: ELEMENTS_CAIRO
         - name: "macOS Xcode"
-          os: macos-15
+          os: macos-15-intel
           generator: Xcode
         - name: "Windows Skia"
           os: windows-latest
