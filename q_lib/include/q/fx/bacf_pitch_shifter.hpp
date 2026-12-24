@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace cycfi::q
@@ -27,19 +28,22 @@ namespace cycfi::q
    // splices alike. A varispeed_tap reads at the ratio; going up its delay
    // runs out and it splices back by a period, keeping only the headroom
    // the next fade needs; going down it falls behind and splices forward
-   // by as many periods as fit. The whole machinery (the tap, its splices
-   // and the bacf_follower that gives the period) runs on the input
-   // through a 1 kHz one-pole low-pass, and the output is that low-pass
-   // undone, its exact inverse at 1 kHz times the ratio (the shift moves
-   // the low-pass's shape up with the pitch). The lag is smoothed as the
-   // period detectors do; each splice refines it within 4 samples.
+   // by as many periods as fit. A chord may have no one period: a semitone
+   // up or more, a jump that would detune its strings gives way to one
+   // that keeps them in tune.
+   //
+   // The whole machinery (the tap, its splices and the bacf_follower that
+   // gives the period) runs on the input through a 1 kHz one-pole low-pass,
+   // and the output is that low-pass undone at 1 kHz times the ratio. The
+   // lag is smoothed; each splice refines it within 4 samples.
    //
    // At each transient the read restarts at the pick's own start: going
-   // down at once, going up on the pick's first estimate of its period
-   // (the follower's provisional()), its lock, or after `max_latency` at
-   // the latest, which is what latency() reports. Until then the last lag
-   // stands in. A splice in flight always completes. Crossfades are half
-   // a period (2 to 8 ms); no lag is under 1.25 crossfades or over 45 ms.
+   // down at once, going up on the pick's first estimate of its period,
+   // its lock, or after `max_latency` at the latest, which is what
+   // latency() reports. Until then the last lag stands in. A splice in
+   // flight is never cut, but going up it hurries, or turns around, so
+   // that a pick plays once. Crossfades are half a jump (2 to 8 ms); no
+   // lag is under 1.25 crossfades or over 45 ms.
    //
    // The ratio may change every sample. Going down, picks come out a
    // millisecond behind the input. At rest the output is the input
@@ -61,11 +65,29 @@ namespace cycfi::q
    private:
 
       void                 transient();
+      float                room(float ratio) const;
+      void                 keep_off(float ratio);
+      void                 in_place();
+      float                headroom(float ratio) const;
+      bool                 lasts(float ratio) const;
       void                 up(float delay, float ratio);
       void                 down(float delay);
+      float                jump(float delay, float ratio);
+      float                search(
+                              float delay, float lag
+                            , std::size_t most, float ratio
+                           );
+      float                mismatch(float delay, float lag, float ratio);
+      static float         mismatch(
+                              std::span<float const> a
+                            , std::span<float const> b
+                            , float step, float jump, float ratio
+                            , float quietest
+                           );
       void                 splice(float to);
       float                refine(float from, float to);
       std::size_t          fade() const;
+      float                lag_in_use() const;
       std::size_t          lag_lo() const;
 
       static constexpr float        lag_floor      = 1.25f; // crossfades
@@ -76,6 +98,12 @@ namespace cycfi::q
       // error), and a splice in flight at a pick turns around. Above,
       // the last lag stands in and the splice completes.
       static constexpr float        hold_ratio     = 1.0594631f;
+      // The search for a jump: see mismatch().
+      static constexpr float        roughness      = 20.0f; // against cents
+      static constexpr float        good_match     = 12.4f;
+      static constexpr float        no_match       = 1e6f;
+      static constexpr float        least_gain     = 0.7f;  // -3 dB
+      static constexpr float        faint          = 1e-6f; // -60 dB, power
 
       using envelope_follower = peak_envelope_follower;
 
@@ -87,6 +115,10 @@ namespace cycfi::q
       std::size_t          _lag_max;
       std::size_t          _fade_min;
       std::size_t          _fade_max;
+      float                _fade_least;
+      std::size_t          _match;             // the search's window
+      std::size_t          _step;              // and its samples' spacing
+      std::size_t          _patience;          // with a lag that misfits
 
       varispeed_tap        _tap;
       envelope_follower    _env;
@@ -100,11 +132,15 @@ namespace cycfi::q
 
       std::size_t          _since;
       bool                 _pending = false;
+      bool                 _in_place = false;  // the pick, by the old read
       bool                 _acquired = false;
       float                _lag = 0.0f;
       float                _lag_raw = 0.0f;
       float                _prov = 0.0f;       // the pick's first estimate
+      float                _jump = 0.0f;       // the search's last
+      std::size_t          _fitted = 0;        // _since, as the lag last fit
       std::vector<float>   _scratch;           // the refine's windows
+      std::vector<float>   _past;              // the search's history
       median3              _lag_median;
       exp_moving_average<8> _lag_average;
       float                _last_lag = 0.0f;
@@ -126,6 +162,10 @@ namespace cycfi::q
     , _fade_min{std::size_t(
          0.002 * sps)}
     , _fade_max{std::size_t(0.008 * sps)}
+    , _fade_least{0.0005f * sps}
+    , _match{std::size_t(0.016 * sps)}
+    , _step{std::max(std::size_t(sps / 5500), std::size_t(4))}
+    , _patience{std::size_t(0.050 * sps)}
     , _tap{_latency + 4 * _lag_max + _fade_max + 4 * _window}
     , _env{duration{0.1}, sps}
     , _transient{sps}
@@ -137,6 +177,7 @@ namespace cycfi::q
       }
     , _since{_tap.max_delay()}
     , _scratch(2 * _fade_max + 8)
+    , _past((_match + _lag_max) / _step + 2)
    {}
 
    inline std::size_t bacf_pitch_shifter::latency() const
@@ -155,10 +196,13 @@ namespace cycfi::q
       _follower.reset();
       _since = _tap.max_delay();
       _pending = false;
+      _in_place = false;
       _acquired = false;
       _lag = 0.0f;
       _prov = 0.0f;
       _last_lag = 0.0f;
+      _jump = 0.0f;
+      _fitted = 0;
       _picked = false;
    }
 
@@ -186,9 +230,14 @@ namespace cycfi::q
          // before a jump could cross away from it, so a restart would play
          // it twice: the pick plays where the read is (or lands, with a
          // splice in flight).
-         if (ratio != 1.0f && _tap.target() <= float(_preroll + fade()))
-            _pending = false;
+         bool const there = ratio >= hold_ratio ? lasts(ratio)
+            : ratio != 1.0f && _tap.target() <= float(_preroll + fade());
+         if (there)
+            in_place();
       }
+
+      if (_pending && ratio >= hold_ratio)
+         keep_off(ratio);
 
       // A lock since the last transient gives the lag; without one, the
       // pick's first estimate or the last lag stands in.
@@ -246,7 +295,7 @@ namespace cycfi::q
             // pick's start by `ratio` a sample: the fade ends before it.
             auto const most = (_tap.delay() - to - 4.0f) / ratio;
             _tap.splice(to, std::size_t(
-               std::clamp(most, 0.0005f * _sps, float(fade()))));
+               std::clamp(most, _fade_least, float(fade()))));
          }
          else
          {
@@ -285,7 +334,9 @@ namespace cycfi::q
    inline void bacf_pitch_shifter::transient()
    {
       _since = 0;
+      _fitted = 0;
       _pending = true;
+      _in_place = false;
       // A lock before the first pick (hum, a scrape) is no note's lag.
       if (_acquired && _picked)
          _last_lag = _lag;
@@ -295,10 +346,78 @@ namespace cycfi::q
       _follower.drop(_last_lag);
    }
 
-   // Half a period, from the lag in use
+   // The outputs left before the read, moving at the ratio, is at the
+   // pick's start.
+   inline float bacf_pitch_shifter::room(float ratio) const
+   {
+      return (_tap.delay() - float(_since + _preroll)) / ratio;
+   }
+
+   // Going up, the pick is the restart's to play: a splice in flight takes
+   // its old read out before the pick's start. A read already there plays
+   // the pick where it is.
+   inline void bacf_pitch_shifter::keep_off(float ratio)
+   {
+      auto const left = room(ratio);
+      if (_tap.splicing())
+      {
+         // Already there, and still the louder of the two: it stays
+         if (left < _fade_least && _tap.progress() < 0.5f)
+         {
+            _tap.reverse();
+            in_place();
+         }
+         else
+         {
+            _tap.hurry(std::size_t(std::max(left, _fade_least)));
+         }
+      }
+      else if (left < _fade_least)
+      {
+         in_place();
+      }
+   }
+
+   inline void bacf_pitch_shifter::in_place()
+   {
+      _pending = false;
+      _in_place = true;
+   }
+
+   // The headroom the next fade-out needs: it runs `fade` outputs at the
+   // ratio, gaining fade * (ratio - 1) on the input.
+   inline float bacf_pitch_shifter::headroom(float ratio) const
+   {
+      auto const span = lag_in_use() > 0 ? float(fade()) : float(_fade_max);
+      return span * (ratio - 1.0f) + 4.0f;
+   }
+
+   // Whether a read about to play a pick can run on until a period of it
+   // is behind the read (the last note's, for want of its own).
+   inline bool bacf_pitch_shifter::lasts(float ratio) const
+   {
+      auto const delay = _tap.delay();
+      auto const reach = headroom(ratio);
+      return !_tap.splicing() && _last_lag > 0.0f
+         && delay <= float(_preroll + fade())
+         && float(_preroll) + (delay - reach) / (ratio - 1.0f)
+            >= reach + _last_lag;
+   }
+
+   // The lag since the last pick: its lock, its first estimate, or for want
+   // of both the last note's.
+   inline float bacf_pitch_shifter::lag_in_use() const
+   {
+      return _acquired ? _lag : _prov > 0.0f ? _prov : _last_lag;
+   }
+
+   // Half a period, from the lag in use, or half the search's jump once a
+   // note is long enough to search
    inline std::size_t bacf_pitch_shifter::fade() const
    {
-      auto const lag = _acquired ? _lag : _prov > 0.0f ? _prov : _last_lag;
+      bool const searched = _jump > 0.0f && !_pending
+         && _since >= 6 * _fade_max;
+      auto const lag = searched ? _jump : lag_in_use();
       return lag > 0
          ? std::clamp(std::size_t(0.5f * lag), _fade_min, _fade_max)
          : _fade_min;
@@ -314,11 +433,7 @@ namespace cycfi::q
    // from before it, back by as many of its periods as that takes.
    inline void bacf_pitch_shifter::up(float delay, float ratio)
    {
-      // The headroom the next fade-out needs: it runs `fade` outputs at
-      // the ratio, gaining fade * (ratio - 1) on the input.
-      auto const lag_now = _acquired ? _lag : _prov > 0.0f ? _prov : _last_lag;
-      auto const span = lag_now > 0 ? float(fade()) : float(_fade_max);
-      auto const reach = span * (ratio - 1.0f) + 4.0f;
+      auto const reach = headroom(ratio);
       if (_pending)
       {
          // Behind the pick's start by the restart's whole fade
@@ -330,22 +445,179 @@ namespace cycfi::q
             auto const k = std::max(1.0f, std::ceil(
                (keep_off + float(_fade_min) * (ratio + 1.0f) - delay)
                / lag));
-            splice(refine(delay, delay + k * lag));
+            _tap.splice(refine(delay, delay + k * lag), std::size_t(
+               std::clamp(room(ratio), _fade_least, float(fade()))));
          }
          return;
       }
 
       if (delay < reach)
       {
-         if (_acquired)
-            splice(refine(delay, delay + _lag));
-         else if (_prov > 0.0f)
-            splice(refine(delay, delay + _prov));
-         else if (_last_lag > 0.0f && ratio >= hold_ratio)
-            splice(refine(delay, delay + _last_lag));
+         auto const lag = jump(delay, ratio);
+         // A pick played in place is never gone back behind
+         bool const behind = _in_place
+            && delay + lag > float(_since + _preroll);
+         if (lag > 0.0f && !behind)
+         {
+            // In the headroom left, short after a splice turned around
+            auto const most = (delay - 4.0f) / (ratio - 1.0f);
+            _tap.splice(refine(delay, delay + lag), std::size_t(
+               std::clamp(most, _fade_least, float(fade()))));
+         }
+         else if (_in_place || reach - delay < ratio)
+         {
+            // Hold where the read is, at the input's pitch
+            _tap.delay(std::min(reach, delay + ratio - 1.0f));
+         }
          else
-            _tap.delay(reach);      // hold, at the input's pitch
+         {
+            // Too close to the input: back, to end at the headroom and hold
+            _tap.splice(
+               reach + _fade_least * (ratio - 1.0f)
+             , std::size_t(_fade_least));
+         }
       }
+   }
+
+   // Going up, how far back to jump: by the lag in use, or, once the note is
+   // long enough to tell, by the search's. Until then the last note's lag
+   // gives way to its jump, if that does not land behind the pick.
+   inline float bacf_pitch_shifter::jump(float delay, float ratio)
+   {
+      bool const own = _acquired || _prov > 0.0f;
+      auto const lag = own || ratio >= hold_ratio ? lag_in_use() : 0.0f;
+      if (ratio < hold_ratio)
+      {
+         _jump = 0.0f;
+         return lag;
+      }
+
+      auto const from = std::size_t(delay);
+      auto const have = std::min(_since, _tap.max_delay());
+      if (have < from + _match + 2 * _fade_max)
+      {
+         bool const fits = _jump > 0.0f
+            && delay + _jump + float(_preroll) < float(_since);
+         return !own && fits ? _jump : lag;
+      }
+
+      auto const most = std::min(_lag_max, have - from - _match);
+      if (lag > float(most))
+         return lag;
+
+      // A note that changes with no pick (a hammer-on, a slide) misfits the
+      // lag for a moment, and a long jump would play the change again. A
+      // chord goes on misfitting it.
+      _jump = search(delay, lag, most, ratio);
+      if (_jump == lag)
+         _fitted = _since;
+      else if (lag > 0.0f && _since < _fitted + _patience + std::size_t(lag))
+         _jump = lag;
+      return _jump;
+   }
+
+   // The lag, if a jump by it is a good match. If not, the jump from 8 ms to
+   // `most` that is the best one, if it is twice as good as the lag.
+   inline float bacf_pitch_shifter::search(
+      float delay, float lag, std::size_t most, float ratio)
+   {
+      auto const n = _match / _step;
+      auto const from = std::size_t(delay);
+      auto const past = std::span<float const>{_past};
+      auto const now = past.first(n);
+      float power = 0;
+      for (std::size_t i = 0; i != n; ++i)
+      {
+         _past[i] = _tap[from + i * _step];
+         power += _past[i] * _past[i];
+      }
+      // This faint, hum and hiss would be matched, not strings
+      if (power < faint * float(n))
+         return lag;
+
+      auto const by_lag = lag > 0.0f
+         ? mismatch(delay, lag, ratio) : no_match;
+      if (by_lag < good_match)
+         return lag;
+
+      for (std::size_t i = n; i != n + most / _step + 1; ++i)
+         _past[i] = _tap[from + i * _step];
+
+      // A dying note is not played again from where it was louder
+      auto const gain = lag > 0.0f ? least_gain : 0.0f;
+      float best = 2 * no_match, at = lag;
+      for (auto k = (_fade_max + _step - 1) / _step; k * _step <= most; ++k)
+      {
+         // Of two alike, the longer: fewer splices
+         auto const l = float(k * _step);
+         auto const m = 0.2f * float(_lag_max) / l + mismatch(
+            now, past.subspan(k, n), float(_step), l, ratio, gain);
+         if (m < best)
+         {
+            best = m;
+            at = l;
+         }
+      }
+
+      // One note: its own period, which the search found some periods on
+      auto const periods = lag > 0.0f ? at / lag : 0.0f;
+      bool const one_note = _acquired && lag < float(_fade_max)
+         && std::abs(periods - std::round(periods)) < 0.15f;
+      return one_note || best > 0.5f * by_lag ? lag : at;
+   }
+
+   // The mismatch of a jump by the lag, refined as its splice will be.
+   inline float bacf_pitch_shifter::mismatch(
+      float delay, float lag, float ratio)
+   {
+      auto const step = _step / 2;
+      auto const n = (_match + step - 1) / step;
+      auto const from = std::size_t(delay);
+      auto const jump = refine(delay, delay + lag) - delay;
+      auto const a = std::span<float>{_scratch}.first(n);
+      auto const b = std::span<float>{_scratch}.subspan(n, n);
+      for (std::size_t i = 0; i != n; ++i)
+      {
+         a[i] = _tap[from + i * step];
+         b[i] = _tap[float(from + i * step) + jump];
+      }
+      return mismatch(a, b, float(step), jump, ratio, 0.0f);
+   }
+
+   // What a jump back from `a` to `b` does to the sound, in cents. It shifts
+   // each string in time by its phase error over its frequency, which over
+   // the jump's length is a detune: the running sum of the difference holds
+   // just that, all strings at once. The difference itself, the splice's
+   // roughness, is added, weighted.
+   inline float bacf_pitch_shifter::mismatch(
+      std::span<float const> a, std::span<float const> b
+    , float step, float jump, float ratio, float quietest)
+   {
+      float aa = 0, bb = 0;
+      for (std::size_t i = 0; i != a.size(); ++i)
+      {
+         aa += a[i] * a[i];
+         bb += b[i] * b[i];
+      }
+      if (aa <= 0 || bb <= 0)
+         return no_match;
+      auto const gain = std::sqrt(aa / bb);
+      if (gain < quietest)
+         return no_match;
+
+      float sum = 0, s1 = 0, s2 = 0, dd = 0;
+      for (std::size_t i = 0; i != a.size(); ++i)
+      {
+         auto const d = a[i] - gain * b[i];
+         sum += step * d;
+         s1 += sum;
+         s2 += sum * sum;
+         dd += d * d;
+      }
+      auto const slip = std::max(s2 - s1 * s1 / float(a.size()), 0.0f);
+      constexpr auto cents = 1731.0f;           // 1200 / ln 2
+      return cents * (ratio - 1.0f) / jump * std::sqrt(slip / aa)
+         + roughness * std::sqrt(dd / (2 * aa));
    }
 
    // The splice target within 4 samples of `to` whose history best matches
@@ -405,7 +677,8 @@ namespace cycfi::q
    // the input and falls behind it at the ratio, so it never runs out.
    inline void bacf_pitch_shifter::down(float delay)
    {
-      auto lag = _acquired ? _lag : _prov > 0.0f ? _prov : _last_lag;
+      _jump = 0.0f;
+      auto lag = lag_in_use();
       if (lag <= 0)
          lag = float(_lag_max);
       auto const margin = 4.0f;

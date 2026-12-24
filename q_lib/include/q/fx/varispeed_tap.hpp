@@ -41,9 +41,9 @@ namespace cycfi::q
    // moving at the ratio: a splice for a time-domain pitch shifter, the
    // jump a period, so the two reads are alike. reverse() turns a splice
    // in flight around: the read goes back to the delay it was leaving, the
-   // crossfade running back from where it is. The material behind the
-   // read is there to match: operator[] reads at any delay, interpolated
-   // for a float, the sample itself for a whole number.
+   // crossfade running back from where it is. hurry() ends one sooner. The
+   // material behind the read is there to match: operator[] reads at any
+   // delay, interpolated for a float, the sample itself for a whole number.
    ////////////////////////////////////////////////////////////////////////////
    template <
       typename Interpolation
@@ -67,6 +67,8 @@ namespace cycfi::q
 
       void                 splice(float to, std::size_t fade);
       void                 reverse();
+      void                 hurry(std::size_t reads);
+      float                progress() const;
       bool                 splicing() const;
       float                target() const;
       float                operator[](float delay) const;
@@ -203,6 +205,29 @@ namespace cycfi::q
       for (std::size_t i = 0; i != _fade; ++i)
          _ramp();
       _fade = done;
+   }
+
+   // The splice in flight done in `reads` more reads, if it has more left:
+   // the same ramp, steeper from the gain it has now.
+   template <typename Interpolation, typename Buffer>
+   inline void basic_varispeed_tap<Interpolation, Buffer>::hurry(
+      std::size_t reads)
+   {
+      reads = std::max<std::size_t>(reads, 1);
+      if (_fade <= reads)
+         return;
+      _length = std::max(reads, (_length * reads + _fade / 2) / _fade);
+      _fade = reads;
+      _ramp.config(duration{double(_length)}, 1.0f, true);
+      for (std::size_t i = _fade; i != _length; ++i)
+         _ramp();
+   }
+
+   // How far along a splice in flight is, 0 to 1 (1 when there is none).
+   template <typename Interpolation, typename Buffer>
+   inline float basic_varispeed_tap<Interpolation, Buffer>::progress() const
+   {
+      return _fade ? 1.0f - float(_fade) / float(_length) : 1.0f;
    }
 
    template <typename Interpolation, typename Buffer>

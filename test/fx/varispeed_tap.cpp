@@ -259,6 +259,49 @@ TEST_CASE("varispeed_tap: reverse turns a splice back without a jump",
    REQUIRE(tap.delay() == 100.0f);
 }
 
+TEST_CASE("varispeed_tap: hurry ends a splice sooner without a jump",
+   "[varispeed_tap]")
+{
+   // The shares as in the test above. A splice 20 reads into its 64,
+   // hurried to 12 more, goes on up from the share it had, lands at 400
+   // when they are done, and is not slowed by a longer count.
+   q::varispeed_tap tap{2000};
+   tap.delay(100);
+   auto share = [](std::size_t t, float y)
+   {
+      return (float(t) - 100 - y) / 300;
+   };
+   for (std::size_t t = 0; t != 1000; ++t)
+      tap(float(t), 1.0f);
+   REQUIRE(tap.progress() == 1.0f);
+   tap.splice(400, 64);
+   REQUIRE(tap.progress() == 0.0f);
+
+   float last = 0;
+   for (std::size_t t = 1000; t != 1020; ++t)
+      last = share(t, tap(float(t), 1.0f));
+   REQUIRE_THAT(tap.progress(), WithinAbs(20 / 64.0, 1e-6));
+
+   tap.hurry(12);
+   REQUIRE_THAT(tap.progress(), WithinAbs(20 / 64.0, 0.05));
+   tap.hurry(50);
+   for (std::size_t t = 1020; t != 1032; ++t)
+   {
+      REQUIRE(tap.splicing());
+      auto const b = share(t, tap(float(t), 1.0f));
+      REQUIRE(b > last - 0.005f);
+      REQUIRE(b - last < 0.15f);
+      last = b;
+   }
+   REQUIRE(!tap.splicing());
+   REQUIRE(tap.delay() == 400.0f);
+
+   // With none in flight, hurry does nothing.
+   tap.hurry(4);
+   REQUIRE(!tap.splicing());
+   REQUIRE(tap.delay() == 400.0f);
+}
+
 TEMPLATE_TEST_CASE("basic_varispeed_tap: any interpolation policy",
    "[varispeed_tap]"
  , q::sample_interpolation::linear, q::sample_interpolation::hermite)

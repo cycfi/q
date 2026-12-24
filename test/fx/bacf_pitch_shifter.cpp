@@ -11,6 +11,7 @@
 #include <q/utility/best_lag.hpp>
 #include <q_io/audio_file.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -79,6 +80,34 @@ namespace
       auto const lo = std::size_t(expected * 2 / 3);
       auto const hi = std::size_t(expected * 4 / 3);
       return q::best_lag(before{y, end}, std::size_t(expected), lo, hi);
+   }
+
+   // The strongest partial within `cents` of f, over a quarter second
+   // (Hann) from `from`.
+   double partial(
+      std::vector<float> const& y, std::size_t from, double f, double cents
+    , double sps)
+   {
+      auto const n = std::size_t(0.25 * sps);
+      double best = 0, at = f;
+      for (auto c = -cents; c <= cents; c += 4)
+      {
+         auto const w = 2 * std::numbers::pi * f * std::exp2(c / 1200) / sps;
+         double re = 0, im = 0;
+         for (std::size_t i = 0; i < n; i += 8)
+         {
+            auto const s = y[from + i]
+               * (1 - std::cos(2 * std::numbers::pi * i / n));
+            re += s * std::cos(w * i);
+            im += s * std::sin(w * i);
+         }
+         if (re * re + im * im > best)
+         {
+            best = re * re + im * im;
+            at = f * std::exp2(c / 1200);
+         }
+      }
+      return at;
    }
 
    double rms(std::vector<float> const& y, std::size_t from, std::size_t to)
@@ -322,6 +351,171 @@ TEST_CASE("bacf_pitch_shifter: a pick plays once, near unity",
       }
    }
    CHECK(twice == 0);
+}
+
+TEST_CASE("bacf_pitch_shifter: a pick plays once, whatever the bend",
+   "[bacf_pitch_shifter]")
+{
+   // A quiet held note, then a loud pick. Once the shifted pick is heard,
+   // the output stays loud: a drop back to the quiet note means the read
+   // jumped behind the pick and is about to play it again. The pick lands
+   // at 64 points of the splice cycle.
+   float const sps = 44100;
+   auto const semitones = GENERATE(0.5f, 2.0f, 5.0f, 7.0f, 12.0f);
+   auto const ratio = std::exp2(semitones / 12);
+   auto const held = 0.1, loud = 0.8;
+   auto const period = sps / 55;                // the held note's
+
+   int twice = 0;
+   for (int i = 0; i != 64; ++i)
+   {
+      auto const pick = std::size_t(
+         0.5 * sps + i * period / (ratio - 1) / 64);
+      auto const w = std::size_t(0.002 * sps);
+      q::bacf_pitch_shifter shifter{sps};
+      bool heard = false, dropped = false;
+      float peak = 0;
+      for (std::size_t t = 0; t != pick + std::size_t(0.040 * sps); ++t)
+      {
+         auto const s = t < pick
+            ? held * std::sin(2 * std::numbers::pi * t / period)
+            : loud * std::sin(2 * std::numbers::pi * 330 * (t - pick) / sps);
+         peak = std::max(peak, std::abs(shifter(float(s), ratio)));
+         if (t >= pick && (t - pick) % w == w - 1)
+         {
+            dropped |= heard && peak < 0.5 * loud;
+            heard |= peak > 0.5 * loud;
+         }
+         if (t < pick || (t - pick) % w == w - 1)
+            peak = 0;
+      }
+      REQUIRE(heard);
+      twice += dropped;
+   }
+   INFO(semitones << " semitones up: " << twice << " of 64 played twice");
+   CHECK(twice == 0);
+}
+
+TEST_CASE("bacf_pitch_shifter: a chord bends up in tune",
+   "[bacf_pitch_shifter]")
+{
+   // A chord has no one period: spliced by a lag that suits only some of
+   // its strings, the others drop back toward their own pitch. Its three
+   // partials that last are held against the bend.
+   float sps;
+   auto const x = load("E9-Chord", sps);
+   auto const semitones = GENERATE(5.0f, 8.0f, 11.5f);
+   auto const ratio = std::exp2(semitones / 12);
+   auto const y = shift(x, ratio, sps);
+
+   for (auto f : {82.3, 165.7, 297.2})
+   {
+      double sum = 0;
+      int n = 0;
+      for (auto t = 1.0; t < 6.0; t += 0.25, ++n)
+      {
+         auto const from = std::size_t(t * sps);
+         auto const to = partial(x, from, f, 40, sps) * ratio;
+         auto const off = 1200 * std::log2(
+            partial(y, from, to, 200, sps) / to);
+         sum += off * off;
+      }
+      auto const cents = std::sqrt(sum / n);
+      INFO(semitones << " semitones up, " << f << " Hz: " << cents
+         << " cents off");
+      CHECK(cents < 20);
+   }
+}
+
+TEST_CASE("bacf_pitch_shifter: a hammer-on plays once",
+   "[bacf_pitch_shifter]")
+{
+   // A note that changes with no pick, at 16 points of the splice cycle.
+   // Once the new note is the louder of the two in the output, the old one
+   // must not come back: a long jump would play the change again.
+   float const sps = 44100;
+   auto const semitones = GENERATE(5.0f, 11.5f);
+   auto const ratio = std::exp2(semitones / 12);
+   auto const low = 220.0, high = 293.7;
+
+   int twice = 0;
+   for (int k = 0; k != 16; ++k)
+   {
+      auto const change = std::size_t((0.5 + k * 0.0011) * sps);
+      auto const end = change + std::size_t(0.15 * sps);
+      q::bacf_pitch_shifter shifter{sps};
+      std::vector<float> y(end);
+      double phase = 0;
+      for (std::size_t t = 0; t != end; ++t)
+      {
+         phase += 2 * std::numbers::pi * (t < change ? low : high) / sps;
+         y[t] = shifter(
+            float(0.4 * std::sin(phase) + 0.2 * std::sin(2 * phase)), ratio);
+      }
+
+      // The level of f over 16 ms (Hann)
+      auto const n = std::size_t(0.016 * sps);
+      auto const level = [&](std::size_t from, double f)
+      {
+         double re = 0, im = 0;
+         for (std::size_t i = 0; i != n; ++i)
+         {
+            auto const u = 2 * std::numbers::pi * i;
+            auto const s = y[from + i] * (1 - std::cos(u / n));
+            re += s * std::cos(u * f / sps);
+            im += s * std::sin(u * f / sps);
+         }
+         return std::hypot(re, im);
+      };
+      bool changed = false, back = false;
+      for (auto t = change; t + n < end; t += std::size_t(0.002 * sps))
+      {
+         auto const is = level(t, high * ratio) / level(t, low * ratio);
+         changed |= is > 2;
+         back |= changed && is < 1;
+      }
+      REQUIRE(changed);
+      twice += back;
+   }
+   INFO(semitones << " semitones up: " << twice << " of 16 played twice");
+   CHECK(twice == 0);
+}
+
+TEST_CASE("bacf_pitch_shifter: a dying note is not heard again",
+   "[bacf_pitch_shifter]")
+{
+   // Staccato notes, bent up: a jump back to where the note was louder
+   // plays some of it again, a fast echo. The output rises by 6 dB within
+   // 15 ms only where the input did in the 50 ms before.
+   float sps;
+   auto const x = load("GStaccato", sps);
+   auto const semitones = GENERATE(5.0f, 11.5f);
+   auto const y = shift(x, std::exp2(semitones / 12), sps);
+
+   auto const ms = std::size_t(0.001 * sps);
+   std::vector<double> in, out;
+   for (std::size_t t = 0; t + 6 * ms <= x.size(); t += ms)
+   {
+      in.push_back(rms(x, t, t + 6 * ms));
+      out.push_back(rms(y, t, t + 6 * ms));
+   }
+   auto const rise = [](std::vector<double> const& v, std::size_t i)
+   {
+      return v[i] / (*std::min_element(&v[i-15], &v[i]) + 1e-9);
+   };
+
+   auto const loud = *std::max_element(out.begin(), out.end());
+   int echoes = 0;
+   std::size_t played = 0;                      // the input's last rise
+   for (std::size_t i = 15; i < out.size(); ++i)
+   {
+      if (rise(in, i) > 1.8)
+         played = i;
+      if (i > played + 50 && out[i] > 0.0056 * loud && rise(out, i) > 2)
+         ++echoes;
+   }
+   INFO(semitones << " semitones up: " << echoes << " ms of echoes");
+   CHECK(echoes == 0);
 }
 
 TEST_CASE("bacf_pitch_shifter: unshifted, the input itself",
