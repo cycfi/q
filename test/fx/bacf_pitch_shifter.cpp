@@ -117,6 +117,50 @@ namespace
          sum += double(y[t]) * y[t];
       return std::sqrt(sum / (to - from));
    }
+
+   // How well 16 ms of y from t repeats a period earlier: the normalized
+   // correlation, the best of the periods within 1% of `period`, read
+   // every 4th sample.
+   double repeats(
+      std::vector<float> const& y, std::size_t t, double period, double sps)
+   {
+      auto const n = std::size_t(0.016 * sps);
+      double best = -1;
+      for (int k = -5; k <= 5; ++k)
+      {
+         auto const lag = period * (1 + 0.002 * k);
+         auto const whole = std::size_t(lag);
+         auto const frac = lag - whole;
+         double ab = 0, aa = 0, bb = 0;
+         for (std::size_t i = 0; i < n; i += 4)
+         {
+            auto const p = t + i - whole;
+            double const a = y[t + i];
+            double const b = y[p] + frac * (y[p - 1] - y[p]);
+            ab += a * b;
+            aa += a * a;
+            bb += b * b;
+         }
+         best = std::max(best, ab / (std::sqrt(aa * bb) + 1e-12));
+      }
+      return best;
+   }
+
+   // A tone with no attack: six harmonics of `period` samples, faded in
+   // over 100 ms.
+   std::vector<float> held_tone(
+      std::size_t period, std::size_t length, float sps)
+   {
+      std::vector<float> x(length);
+      for (std::size_t t = 0; t != length; ++t)
+      {
+         double s = 0;
+         for (int h = 1; h <= 6; ++h)
+            s += std::sin(2 * std::numbers::pi * h * t / period + h * h) / h;
+         x[t] = float(0.2 * std::min(1.0, 10.0 * t / sps) * s);
+      }
+      return x;
+   }
 }
 
 TEST_CASE("bacf_pitch_shifter: a sine an octave up and down",
@@ -396,6 +440,52 @@ TEST_CASE("bacf_pitch_shifter: a pick plays once, whatever the bend",
    CHECK(twice == 0);
 }
 
+TEST_CASE("bacf_pitch_shifter: a click on a held tone is no pick",
+   "[bacf_pitch_shifter]")
+{
+   // A tone with no attack, a period of 600 samples, and a click on it
+   // that the transient detector fires on. The tone still repeats, so
+   // nothing restarts: bent up to a period of a whole number of samples,
+   // the output goes on repeating at it. Only the click's 8 samples are
+   // off, counted where they play and a period later. A restart, or a jump
+   // by any lag but the tone's, joins the tone out of phase for a period
+   // or more.
+   float const sps = 44100;
+   std::size_t const period = 600;
+   std::size_t const up = GENERATE(500, 400, 300);    // the output's period
+   auto const second = std::size_t(sps);
+   auto const tone = held_tone(period, 3 * second + second / 2, sps);
+   auto const peak = *std::max_element(tone.begin(), tone.end());
+
+   for (int i = 0; i != 8; ++i)
+   {
+      auto x = tone;
+      auto const click = 2 * second + i * 97;
+      for (int k = 0; k != 8; ++k)
+         x[click + k] += k % 2 ? -0.1f : 0.1f;
+
+      q::transient_detector detector{sps};
+      int fires = 0;
+      for (auto s : x)
+      {
+         if (detector(s))
+            ++fires;
+      }
+      REQUIRE(fires == 1);
+
+      auto const y = shift(x, float(period) / up, sps);
+      int off = 0;
+      for (auto t = click; t != click + second; ++t)
+      {
+         if (std::abs(y[t] - y[t - up]) > 0.05f * peak)
+            ++off;
+      }
+      INFO("a period of " << up << ", click " << i << ": " << off
+         << " samples off");
+      CHECK(off <= 32);
+   }
+}
+
 TEST_CASE("bacf_pitch_shifter: a chord bends up in tune",
    "[bacf_pitch_shifter]")
 {
@@ -425,6 +515,35 @@ TEST_CASE("bacf_pitch_shifter: a chord bends up in tune",
          << " cents off");
       CHECK(cents < 20);
    }
+}
+
+TEST_CASE("bacf_pitch_shifter: a pad's sustain keeps its period",
+   "[bacf_pitch_shifter]")
+{
+   // A synth pad, a chord held with no attack at all: its lock steps
+   // between the chord's period (1200 samples) and its strings' own, and
+   // its pulses set off the transient detector. Neither is a reason to
+   // splice out of phase: every 4 ms, the output repeats at the bent
+   // period as well as the input does at its own, within 0.2 of
+   // correlation (a splice out of phase costs most of 1).
+   float sps;
+   auto const x = load("D-Strings", sps);
+   auto const semitones = GENERATE(5.0f, 11.5f);
+   auto const ratio = std::exp2(semitones / 12);
+   auto const y = shift(x, ratio, sps);
+
+   double const period = 1200;
+   auto const hop = std::size_t(0.004 * sps);
+   auto const last = x.size() - std::size_t(0.016 * sps);
+   int breaks = 0;
+   for (auto t = std::size_t(sps); t < last; t += hop)
+   {
+      auto const in = repeats(x, t, period, sps);
+      if (repeats(y, t, period / ratio, sps) < in - 0.2)
+         ++breaks;
+   }
+   INFO(semitones << " semitones up: " << breaks << " breaks");
+   CHECK(breaks == 0);
 }
 
 TEST_CASE("bacf_pitch_shifter: a hammer-on plays once",
