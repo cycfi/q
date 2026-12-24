@@ -23,10 +23,9 @@ on:
       - 'README.md'
       - '**/CMakeLists.txt'
       - '.github/workflows/getting-started.yml'
-  schedule:
-    # Weekly: catches the documented build rotting under toolchain or runner
-    # image changes even when nothing here changed.
-    - cron: '0 6 * * 1'
+  # Also started weekly on develop, by hand or by a timer outside GitHub: that
+  # catches the documented build rotting under toolchain or runner image
+  # changes even when nothing here changed.
   workflow_dispatch:
 
 permissions:

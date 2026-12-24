@@ -11,14 +11,12 @@
 # cannot load a plugin that is. TSan also leaves out QIO's device tests,
 # whose reports are inside libremidi and RtAudio, on the system's MIDI and
 # audio threads. Builds are RelWithDebInfo. The jobs are long, so this runs
-# weekly (GitHub schedules only the default branch, which then tests
-# develop), by hand, and when this file changes.
+# weekly, started on develop from outside GitHub, by hand, and when this file
+# changes.
 
 name: Sanitize
 
 on:
-  schedule:
-    - cron: '0 6 * * 1'
   workflow_dispatch:
   push:
     paths:
@@ -67,8 +65,6 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v5
       with:
-        # A scheduled run starts from the default branch; test develop.
-        ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
         submodules: recursive
 
     - name: Install dependencies (macOS)
