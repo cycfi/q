@@ -13,8 +13,37 @@ longer resolve. The full text before the trim: `git show
 
 ## 2026-12-24
 
-**TL;DR** Bent up, `bacf_pitch_shifter` plays each pick once and keeps a
-chord's strings in tune.
+**TL;DR** Bent up, `bacf_pitch_shifter` plays each pick once, keeps a
+chord's strings in tune and a held pad smooth. `best_lag` searches only
+where zero crossings line up, about 50 times faster on the hold example.
+
+`8e25b905`: knots in the sustain of a synth pad (`D-Strings`, a chord with
+no attack at all), heard by Joel, from two causes. Q's transient detector
+fired three times on the pad's pulses, and each restart spliced the chord
+out of phase. A trigger is now a pick only if the period breaks: while the
+input still repeats at the lag held (a jump by it scores under
+`good_match`, a correlation of about 0.62 over 16 ms) the trigger is in
+doubt, and if it still repeats when the restart falls due it is taken back.
+Of the corpus's 259 triggers 58 are taken back: 34 on `gk Low E`, the pad's
+3, 7 on the guitar chords, 3 slides. `Tapping D` keeps all its restarts;
+one marked attack loses its own, a same-note re-pick (`GLines2`, 13.883 s)
+that rises 6 dB with the correlation at 0.98. The other cause: the lock
+stepped from the chord's period to one string's, and the jump followed it.
+The jump made last now stands in for a lag that has stepped off it and fits
+worse. Gliding to +11.5, the pad's splices scoring 25 or more went from 68
+of 791 to 2 of 756. The jump search scores the `crossing_lags` in place of
+every eighth lag: the shifter costs 30.7 ns a sample against 42.3 on four
+corpus files, on the Mac. `operator()` is split into named helpers, bit for
+bit as before the split.
+
+`950d015e`: `best_lag` correlated at every lag in its range. `crossing_lags`
+gives the lags at which the newest window's strongest zero crossings (two
+rising, two falling) line up with earlier ones of like height. `best_lag`
+correlates there and climbs to the peak, and under a similarity of 0.95 it
+also climbs from the best of a sparse search of every other lag. On the
+hold example a call takes about 30 us, was 1.5 ms. Over the corpus's 8348
+tonal points it lands on the exhaustive search's peak in 94.4%, and loses
+over 0.01 of similarity in 0.04% (0.018 at worst).
 
 `be14ceba`: two faults going up, both heard by Joel. A splice still in
 flight at a pick could play its start twice (at +5, 34 of 209 picks in the
