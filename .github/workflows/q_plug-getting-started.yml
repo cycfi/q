@@ -39,8 +39,8 @@ jobs:
   pages:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # The slowest platform takes about 16 minutes.
-    timeout-minutes: 60
+    # An Intel Mac takes the longest, up to about 50 minutes.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +56,9 @@ jobs:
     # Setup: Building on macOS, Prerequisites.
     - name: Prerequisites (macOS)
       if: runner.os == 'macOS'
+      env:
+        # Homebrew has no Intel packages, so an upgrade compiles from source.
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
       run: brew install cmake ninja pkg-config
 
     # Setup: Building on Windows, Prerequisites. Visual Studio and Git for

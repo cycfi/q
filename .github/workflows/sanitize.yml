@@ -41,7 +41,8 @@ jobs:
   sanitize:
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
-    timeout-minutes: 120
+    # ASan on an Intel Mac takes over an hour and a half.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -72,6 +73,9 @@ jobs:
 
     - name: Install dependencies (macOS)
       if: runner.os == 'macOS'
+      env:
+        # Homebrew has no Intel packages, so an upgrade compiles from source.
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
       run: brew install pkg-config ninja
 
     - name: Install dependencies (Windows)

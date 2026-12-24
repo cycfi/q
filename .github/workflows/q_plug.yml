@@ -71,6 +71,9 @@ jobs:
 
     - name: Install dependencies (macOS)
       if: runner.os == 'macOS'
+      env:
+        # Homebrew has no Intel packages, so an upgrade compiles from source.
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
       run: brew install pkg-config ninja
 
     - name: Install dependencies (Windows)
@@ -210,6 +213,9 @@ jobs:
 
     - name: Install dependencies (macOS)
       if: runner.os == 'macOS'
+      env:
+        # Homebrew has no Intel packages, so an upgrade compiles from source.
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
       run: brew install pkg-config ninja
 
     - name: Install dependencies (Windows)

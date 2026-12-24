@@ -34,8 +34,8 @@ jobs:
   build:
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
-    # The slowest platform takes about 25 minutes.
-    timeout-minutes: 60
+    # The slowest, an Intel Mac, takes about 50 minutes.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +69,9 @@ jobs:
 
     - name: Install dependencies (macOS)
       if: runner.os == 'macOS'
+      env:
+        # Homebrew has no Intel packages, so an upgrade compiles from source.
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
       run: brew install pkg-config ninja
 
     - name: Install dependencies (Windows)
