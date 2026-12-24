@@ -52,7 +52,7 @@ FetchContent_Declare(
 FetchContent_Declare(
    clap_wrapper
    GIT_REPOSITORY https://github.com/cycfi/clap-wrapper.git
-   GIT_TAG ce8de1afd32fcb715627748f9d1b2f9418d8b476
+   GIT_TAG 62ef7108ce2eead8c5f4527f83a114ae3a56f09e
    SOURCE_SUBDIR do-not-add          # added below, EXCLUDE_FROM_ALL
 )
 FetchContent_Declare(
