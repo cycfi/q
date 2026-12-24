@@ -4,9 +4,9 @@ include::../../common.adoc[]
 
 == Overview
 
-`best_lag` finds the lag at which the recent signal most resembles itself. For each candidate lag in a range, it scores the newest `window` samples against the samples `lag` back by *normalized cross-correlation* (NCC): their dot product divided by the square root of the product of their energies, so the score ignores level. A score of 1 is a perfect shape match, 0 is no correlation.
+`best_lag` finds the lag at which the recent signal most resembles itself. It compares the newest `window` samples with the samples `lag` back by *normalized cross-correlation* (NCC): their dot product divided by the square root of the product of their energies, so the similarity ignores level. A similarity of 1 is a perfect shape match, 0 is no correlation.
 
-On a periodic signal the score peaks when the lag equals the period: the newest window and the window one period back are the same shape.
+On a periodic signal the similarity peaks when the lag equals the period: the newest window and the window one period back are the same shape.
 
 image::best_lag_selfsim.svg[alt="Self-similarity at lag = period", width=700px, align=center, title="On a periodic signal the NCC peaks at lag = period: the newest window matches the window one lag back", link={imagesdir}/best_lag_selfsim.svg]
 
@@ -14,17 +14,33 @@ When the best integer lag lies inside the range, away from `min_lag` and `max_la
 
 image::best_lag_ncc.svg[alt="Normalized cross-correlation vs lag", width=700px, align=center, title="Zoomed view of the NCC peak (periodic signal, period 100.25): the parabola fit refines the integer best at lag 100 to a sub-sample peak at 100.25", link={imagesdir}/best_lag_ncc.svg]
 
-`best_lag` makes no assumption of a fundamental, harmonics, or octaves. On a single note the lag is the period; on polyphonic material it is the best common quasi-period in range; on noise the similarity stays low. It serves loop and splice-point selection (sustain and freeze effects, WSOLA) and grain re-anchoring (PSOLA), and the similarity score measures how loopable the material is at that lag.
+`best_lag` makes no assumption of a fundamental, harmonics, or octaves. On a single note the lag is the period, or a multiple of it when the range holds one; on polyphonic material it is the best common quasi-period in range; on noise the similarity stays low. It serves loop and splice-point selection (sustain and freeze effects, WSOLA) and grain re-anchoring (PSOLA), and the similarity measures how loopable the material is at that lag.
 
-NOTE: The cost is O(window × (max_lag - min_lag)). `best_lag` suits occasional, event-driven use: per hold, per splice, per grain. The search reads only integer indices, so a buffer whose integer indexing is cheap, such as a `{ring_buffer}`, serves best.
+`crossing_lags` gives the lags worth comparing, taken from the signal's zero crossings. `best_lag` starts from them. A search with a score of its own can use them directly.
 
-== Include
+== The Search
+
+Comparing the window at every lag in the range is slow. Where a signal repeats, its zero crossings line up, so the distances between similar zero crossings are a short list of the lags at which it may repeat. `best_lag` compares the window at those lags, then moves from the best of them to the nearest peak.
+
+image::crossing_lags.svg[alt="Zero crossings and candidate lags", width=750px, align=center, title="The crossing lags of a low E string", link={imagesdir}/crossing_lags.svg]
+
+The top plot is 33 ms of a low E string, the newest sample at the right. The large dots are the strongest zero crossings in the newest part of the signal. Each arc runs back to an earlier crossing of the same direction and similar height, and its length is a lag. In the bottom plot, the gray curve is the similarity at all 626 lags in the range, and the blue dots are the 7 crossing lags. The best lag, circled, is the period of the note, 12.2 ms.
+
+When the best similarity found this way is low, the signal may be changing inside the window, and `best_lag` also scans the whole range coarsely.
+
+The search does not visit every lag, so it can return a peak other than the highest. On 58 recordings, mostly guitar, searched from 60 Hz to 400 Hz at 44.1 kHz, it returned the highest peak at 94% of the points where the signal was tonal (a similarity of 0.9 or more), and elsewhere a peak with a similarity at most 0.018 lower.
+
+NOTE: `best_lag` suits occasional, event-driven use: per hold, per splice, per grain. On an M2, a call with a `window` of 2048 samples over that range takes about 30 µs on a steady low E, and 65 µs on average over the recordings. The search reads only integer indices, so a buffer whose integer indexing is cheap, such as a `{ring_buffer}`, serves best.
+
+== Best Lag
+
+=== Include
 
 ```c++
 #include <q/utility/best_lag.hpp>
 ```
 
-== Declaration
+=== Declaration
 
 ```c++
 struct lag_result
@@ -34,7 +50,8 @@ struct lag_result
 };
 
 template <typename Buffer>
-lag_result best_lag(
+lag_result
+best_lag(
    Buffer const& buf
  , std::size_t window
  , std::size_t min_lag
@@ -42,16 +59,16 @@ lag_result best_lag(
 );
 ```
 
-== Expressions
+=== Expressions
 
-=== Notation
+==== Notation
 
 `buf`                 :: A buffer indexable with `std::size_t`, where index 0 refers to the newest element, e.g. `{ring_buffer}`.
 `window`              :: Object of type `std::size_t`: the comparison window length, in samples.
 `min_lag`, `max_lag`  :: Objects of type `std::size_t`: the inclusive lag search range, in samples.
 `r`                   :: Object of type `lag_result`.
 
-=== Functions
+==== Functions
 
 [cols="1,1,1"]
 |===
@@ -65,7 +82,7 @@ lag_result best_lag(
 
 WARNING: The buffer must hold at least `window + max_lag` samples of history (plus the interpolation margin, if the buffer interpolates fractional indices). Searching beyond the available history is undefined behavior.
 
-=== Access
+==== Access
 
 [cols="1,1,1"]
 |===
@@ -79,7 +96,7 @@ WARNING: The buffer must hold at least `window + max_lag` samples of history (pl
                         match, 0 for no correlation.             | `float`
 |===
 
-=== Example
+==== Example
 
 Measure the period of the input's history, at `sps` samples per second, between 40 Hz and 500 Hz, and take it as the loop length when the material is loopable:
 
@@ -103,3 +120,153 @@ if (r.similarity > 0.95f)                                 <2>
 <1> Search lags from 1/500 s to 1/40 s, comparing the newest 2048 samples.
     `hist` holds at least 2048 samples plus the longest lag.
 <2> Accept the lag when the two windows match closely.
+
+== Crossing Lags
+
+CAUTION: {unstable}
+
+`crossing_lags` is a container of lags, in samples: those at which the newest `window` samples of a signal may repeat. Construct one from the signal's history, then score each lag it holds, in place of every lag in the range. The lags are whole numbers in ascending order, no two of them within a sample of each other.
+
+A crossing counts only when the signal swings past a quarter of its RMS level on both sides of zero, so ripple around zero adds none. Two crossings give a lag when they have the same direction and the half cycles next to them are within a factor of 1.5 in height.
+
+Two things are left to the search that uses the lags:
+
+* *Look around each lag.* On a chord, the best lag may be some samples away from any one crossing's.
+* *Have an answer for when no lag is good.* A signal that does not cross zero gives no lags, and a note that changes inside the window may give none of the right ones.
+
+=== Include
+
+```c++
+#include <q/utility/best_lag.hpp>
+```
+
+=== Declaration
+
+```c++
+class crossing_lags
+{
+public:
+
+   static constexpr std::size_t  capacity = 96;
+   static constexpr float        hysteresis = 0.25f;
+
+   using lag_list = std::array<std::uint32_t, capacity>;
+   using const_iterator = lag_list::const_iterator;
+
+                     template <typename Buffer>
+                     crossing_lags(
+                        Buffer const& buf
+                      , std::size_t window
+                      , std::size_t min_lag
+                      , std::size_t max_lag
+                      , std::size_t step = 1
+                     );
+
+   std::size_t       size() const;
+   bool              empty() const;
+   const_iterator    begin() const;
+   const_iterator    end() const;
+};
+```
+
+=== Expressions
+
+==== Notation
+
+`buf`                 :: A buffer indexable with `std::size_t`, where index 0 refers to the newest element, e.g. `{ring_buffer}`.
+`window`              :: Object of type `std::size_t`: the window length, in samples.
+`min_lag`, `max_lag`  :: Objects of type `std::size_t`: the inclusive lag range, in samples.
+`step`                :: Object of type `std::size_t`: read every `step`-th sample.
+`lags`, `a`, `b`      :: Objects of type `crossing_lags`.
+
+==== Type Definitions
+
+[cols="1,1,1"]
+|===
+| Expression                       | Semantics                               | Type
+
+| `crossing_lags::lag_list`        | Get the type of the lags' storage.      | `std::array<std::uint32_t, 96>`
+| `crossing_lags::const_iterator`  | Get the iterator type.                  | `lag_list::const_iterator`
+|===
+
+==== Constructors and Assignment
+
+[cols="1,1"]
+|===
+| Expression                                              | Semantics
+
+| `crossing_lags(buf, window, min_lag, max_lag [, step])` | Construct a `crossing_lags` with the lags in
+                                                            [`min_lag`, `max_lag`] at which the newest
+                                                            `window` samples of `buf` may repeat.
+                                                            Default: `step=1`.
+| `crossing_lags(lags)`                                   | Copy construct from `crossing_lags lags`.
+| `a = b`                                                 | Assign `b` to `a`.
+|===
+
+NOTE: C++ brace initialization may also be used.
+
+A `step` above 1 makes the construction faster on a signal that is low-passed enough to be read that sparsely. The lags are in samples whatever the `step`.
+
+WARNING: The buffer must hold at least `window + max_lag` samples of history. Reading beyond the available history is undefined behavior.
+
+==== Accessors
+
+[cols="1,1,1"]
+|===
+| Expression                    | Semantics                                 | Return Type
+
+| `lags.begin()`                | Get the iterator to the shortest lag.     | `crossing_lags::const_iterator`
+| `lags.end()`                  | Get the iterator past the longest lag.    | `crossing_lags::const_iterator`
+| `lags.size()`                 | Get the number of lags.                   | `std::size_t`
+| `lags.empty()`                | Get whether there are no lags.            | `bool`
+| `crossing_lags::capacity`     | Get the most lags held, 96. When there
+                                  are more, the shortest are kept.          | `std::size_t`
+| `crossing_lags::hysteresis`   | Get the swing past zero that a crossing
+                                  needs, as a fraction of the RMS level.    | `float`
+|===
+
+==== Example
+
+Find the lag, between 40 Hz and 500 Hz at `sps` samples per second, that a score of your own rates the best:
+
+```c++
+#include <q/utility/best_lag.hpp>
+#include <q/utility/ring_buffer.hpp>
+...
+namespace q = cycfi::q;
+
+extern q::ring_buffer<float> hist;  // the input's history, newest first
+float score(q::ring_buffer<float> const& hist, std::size_t lag);
+...
+auto min_lag = std::size_t(sps / 500);
+auto max_lag = std::size_t(sps / 40);
+
+std::size_t best = 0;                                              <1>
+float highest = 0.0f;
+for (std::size_t lag :
+   q::crossing_lags{hist, 2048, min_lag, max_lag})                 <2>
+{
+   if (auto s = score(hist, lag); s > highest)                     <3>
+   {
+      highest = s;
+      best = lag;
+   }
+}
+```
+
+<1> `best` stays 0 when there are no lags, or none scores above 0.
+<2> Construct the lags at which the newest 2048 samples may repeat.
+<3> Score only those lags.
+
+== Implementation Details
+
+NOTE: Implementation details are subject to change without notice. Rely only on the expressions above.
+
+`crossing_lags` measures its lags from four crossings: the two strongest rising and the two strongest falling ones in the newest part of the window, a longest lag's worth at most.
+
+`best_lag` proceeds in four steps:
+
+. Compute the similarity at each crossing lag, over the whole window, and keep the best three.
+. From the best one, and from any of the other two within 0.1 of it, move one lag at a time toward the higher similarity, up to the peak. Keep the highest peak.
+. If that peak is under 0.95, compute the similarity at every other lag in the range, over about 256 evenly spaced samples of the window. Move to the peak from the best of these too.
+. Fit the parabola through the peak and its two neighbors.

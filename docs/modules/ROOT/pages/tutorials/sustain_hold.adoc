@@ -30,7 +30,7 @@ image::sustain-hold-flow.svg[alt="Sustain Hold Signal Flow", width=750px, align=
 
 While idle, the input plays through dry and is recorded into a `{mono-fractional_ring_buffer}` (read through `hermite` `{sample_interpolation}` in the audio path). A peak envelope follower tracks the input and remembers where the most recent *attack* happened. On SPACE:
 
-. *Measure the period.* {best_lag} finds the lag at which the most recent samples best match themselves: an exhaustive normalized cross-correlation search with sub-sample (parabolic) refinement. On a low E it locks within a few thousandths of a sample, with similarities of 0.99+ when the note has settled.
+. *Measure the period.* {best_lag} finds the lag at which the most recent samples best match themselves: a normalized cross-correlation search with sub-sample (parabolic) refinement. On a low E it locks within a few thousandths of a sample, with similarities of 0.99+ when the note has settled.
 
 . *Re-emit the recent past as grains.* Two {grain} objects play Hann-windowed slices 16 periods wide at hops of exactly 8 periods. Width and hop are whole multiples of the measured period, so overlapping grains are phase-aligned and the windows sum to one (constant overlap-add): no comb filtering, no amplitude ripple.
 
