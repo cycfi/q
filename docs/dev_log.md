@@ -11,6 +11,24 @@ commits; the feature branches they first cited were squash-merged and no
 longer resolve. The full text before the trim: `git show
 308ddccb:docs/dev_log.md`.
 
+## 2026-12-24
+
+**TL;DR** Bent up, `bacf_pitch_shifter` plays each pick once and keeps a
+chord's strings in tune.
+
+`be14ceba`: two faults going up, both heard by Joel. A splice still in
+flight at a pick could play its start twice (at +5, 34 of 209 picks in the
+corpus; at +12, 63). Now the splice hurries or turns around, or the read
+plays the pick where it is: 1 and 3 remain. A chord has no one period, so
+splicing by the tracked lag pulled some strings back toward their own pitch
+(up to 55 cents on the real E9, held). From a semitone up, a lag that
+misfits for over 50 ms gives way to the jump, 8 to 45 ms, that detunes the
+strings least; the E9's lasting partials are now within 20 cents. The 50 ms
+keeps hammer-ons and slides on the tracked lag: without it, the longer jump
+played a note change twice. Flutter is unchanged. At +12 more picks lose
+their first 3 ms (78 of 209, was 64). The added cost is not yet measured on
+the H7.
+
 ## 2026-11-07
 
 `5150439a`: `bacf_lag_tracker` is now `bacf_follower`, after Q's envelope
