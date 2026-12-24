@@ -1,7 +1,7 @@
 name: q
 title: Q Audio DSP Library
 version: v1.6
-prerelease: -beta.2
+prerelease: -beta.3
 start_page: index.adoc
 asciidoc:
   attributes:

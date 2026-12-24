@@ -3,7 +3,7 @@
 High-level, user-facing changes only. For the day-to-day detail, see
 `docs/dev_log.md` (internal, not part of this file).
 
-## v1.6.0 (beta 2, on `develop`)
+## v1.6.0 (beta 3, on `develop`)
 
 APIs marked *(unstable)* are new in this release and may change in any
 release until they mature.
@@ -68,8 +68,10 @@ Code written for v1.5 may need these changes.
 the pitch of a sound as it plays, by a ratio that may change every
 sample, on single notes and chords alike. It is a SOLA shifter whose
 splices are placed by bitstream autocorrelation, and at a ratio of 1 it
-passes the input with no latency. `varispeed_tap` is the delay line it
-reads, played at a varying speed. A new QPlug example, Q Bender, is a
+passes the input with no latency. Bent up, it plays each pick once,
+keeps the strings of a complex chord in tune, and holds a sustained chord
+smooth. `varispeed_tap` is the delay line it reads, played at a varying
+speed. A new QPlug example, Q Bender, is a
 pitch bend plugin with formant preservation, and `experiments/whammy`
 (built with `-DQ_BUILD_EXPERIMENTS=ON`) drives the shifter from MIDI pitch
 bend. See the Pitch Shifting reference pages.
@@ -89,6 +91,11 @@ applies an impulse response, partitioned, with no latency.
 the lag at which a signal repeats, for a time-domain splicer.
 `transient_detector` fires at each attack, within a fraction of a
 millisecond on a plucked string.
+
+**A faster `best_lag`.** It correlates only at the lags where zero
+crossings line up, instead of at every lag in the range: about 50 times
+faster in the Sustain Hold example. `crossing_lags` *(unstable)* gives
+those lags on their own, for a search with a score of its own.
 
 **Faster FFTs.** Float transforms run on PFFFT, a SIMD FFT, about 4x
 faster than Q's own. It is header-only as Q uses it and on by default;
@@ -145,6 +152,7 @@ and Elements' files in groups of their own.
 - MIDI 1.0: a sysex manufacturer id's high byte was not masked to 7 bits.
   MIDI 2.0: an overflowing flex-data message left a stale partial one.
 - `hilbert_quadrature.hpp` did not include what it needs.
+- QPlug: a VST3 host that quit with a plugin's editor open could crash.
 - q_io reports no MIDI 2.0 where libremidi was built without it, instead
   of opening ports nothing sees.
 - Float literals replace stray doubles in `saw_osc`, `poly_blamp`,
