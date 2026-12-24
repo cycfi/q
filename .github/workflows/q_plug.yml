@@ -287,7 +287,8 @@ jobs:
         done
 
   # Draws the latest develop results of Q's build workflows, pass or fail,
-  # as status/build.svg on the www branch (.github/scripts/build_status.sh).
+  # as status/build.svg on the www branch, and the README's Build badge
+  # (.github/scripts/build_status.sh).
   status:
     name: Status
     needs: [build, outside]
@@ -296,6 +297,7 @@ jobs:
     permissions:
       contents: write
       actions: read
+      statuses: read
     steps:
     - name: Checkout
       uses: actions/checkout@v5

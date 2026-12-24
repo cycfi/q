@@ -1,6 +1,6 @@
 # ![Q-Logo](docs/modules/ROOT/images/q-logo-small.png) Audio DSP Library
 
-[![CMake Build Matrix](https://github.com/cycfi/q/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/cycfi/q/actions/workflows/build.yml)
+[![CMake Build Matrix](https://cycfi.github.io/q/status/build_badge.svg)](https://github.com/cycfi/q/actions/workflows/build.yml)
 
 [![Build, by platform and backend](https://cycfi.github.io/q/status/build.svg)](https://github.com/cycfi/q/actions)
 
