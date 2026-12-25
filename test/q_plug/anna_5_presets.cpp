@@ -450,6 +450,45 @@ namespace
    }
 }
 
+// Zoom steps to the next 10% each way, and stops at 75% and 150%: from
+// 75%, Zoom In is 80%, not the 90% a float step took it to.
+TEST_CASE("Zoom steps by 10% to each end and back")
+{
+   live_controller ctl;
+   test_presenter p{ctl};
+   p.actual_size();
+   CHECK(ctl.view_scale() == 1.0f);
+
+   std::vector<float> got;
+   for (int i = 0; i != 4; ++i)
+   {
+      p.zoom_out();
+      got.push_back(ctl.view_scale());
+   }
+   CHECK(got == std::vector<float>{0.9f, 0.8f, 0.75f, 0.75f});
+
+   got.clear();
+   for (int i = 0; i != 9; ++i)
+   {
+      p.zoom_in();
+      got.push_back(ctl.view_scale());
+   }
+   CHECK(got == std::vector<float>{
+      0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.5f});
+}
+
+TEST_CASE("A scale between stops lands on the nearest one")
+{
+   live_controller ctl;
+   test_presenter p{ctl};
+   p.zoom(0.87f);
+   CHECK(ctl.view_scale() == 0.9f);
+   p.zoom(0.3f);
+   CHECK(ctl.view_scale() == 0.75f);
+   p.zoom(9.0f);
+   CHECK(ctl.view_scale() == 1.5f);
+}
+
 TEST_CASE("The preset section is Save, Save As and Delete")
 {
    live_controller ctl;

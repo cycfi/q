@@ -191,20 +191,31 @@ namespace cycfi::q_plug
 
    // Steps are counted off the grid, never added to the scale: a step of
    // 0.1 added three times leaves 0.70000005, and each step carries the
-   // error into the next. A state file written by an older build, or by
-   // hand, can hold any scale, so the count is taken from wherever it is.
+   // error into the next. They are counted in whole percent: in float,
+   // 0.75 / 0.1 rounds to 7.5, which lround takes to 8, and a step up from
+   // 75% landed on 90%. A step goes to the next stop, a multiple of 10%,
+   // up or down. A state file written by an older build, or by hand, can
+   // hold any scale, so the count is taken from wherever it is.
    void presenter::zoom_by(int steps)
    {
-      auto const at = std::lround(zoom() / zoom_step);
-      zoom(float(at + steps) * zoom_step);
+      auto pct = std::lround(zoom() * 100);
+      for (; steps > 0; --steps)
+         pct = (pct / 10 + 1) * 10;
+      for (; steps < 0; ++steps)
+         pct = ((pct + 9) / 10 - 1) * 10;
+      zoom(pct / 100.0f);
    }
 
    void presenter::zoom(float scale_)
    {
       // On the same grid, so a scale arriving from anywhere else lands on
-      // a stop rather than between two of them.
-      scale_ = std::round(scale_ / zoom_step) * zoom_step;
-      scale_ = std::clamp(scale_, zoom_min, zoom_max);
+      // a stop rather than between two of them. The ends are stops too.
+      auto const lo = std::lround(zoom_min * 100);
+      auto const hi = std::lround(zoom_max * 100);
+      auto pct = std::clamp(std::lround(scale_ * 100), lo, hi);
+      if (pct != lo)
+         pct = std::lround(pct / 10.0) * 10;
+      scale_ = std::clamp(pct, lo, hi) / 100.0f;
       if (scale_ == zoom())
          return;
       Q_PLUG_LOG(window, "zoom {}", scale_);

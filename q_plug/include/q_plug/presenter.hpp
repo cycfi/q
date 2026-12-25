@@ -152,8 +152,6 @@ namespace cycfi::q_plug
       // stops are the same however many times they are walked.
       void                    zoom_by(int steps);
 
-      static constexpr float  zoom_step = 0.1f;
-
       controller&             _ctl;
       view_ptr                _view;
       view_sink*              _sink = nullptr;
