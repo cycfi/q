@@ -801,14 +801,14 @@
 <div class="nav-panel-explore" data-panel="explore">
   <div class="context">
     <span class="title">Q Audio DSP Library</span>
-    <span class="version">v1.6-beta.2</span>
+    <span class="version">v1.6-beta.3</span>
   </div>
   <ul class="components">
     <li class="component is-current">
       <div class="title"><a href="../../../v1.5/index.html">Q Audio DSP Library</a></div>
       <ul class="versions">
         <li class="version is-current">
-          <a href="../../index.html">v1.6-beta.2</a>
+          <a href="../../index.html">v1.6-beta.3</a>
         </li>
         <li class="version is-latest">
           <a href="../../../v1.5/index.html">v1.5</a>
@@ -834,9 +834,9 @@
   </ul>
 </nav>
 <div class="page-versions">
-  <button class="version-menu-toggle" title="Show other versions of page">v1.6-beta.2</button>
+  <button class="version-menu-toggle" title="Show other versions of page">v1.6-beta.3</button>
   <div class="version-menu">
-    <a class="version is-current" href="bacf_pitch_shifter.html">v1.6-beta.2</a>
+    <a class="version is-current" href="bacf_pitch_shifter.html">v1.6-beta.3</a>
     <a class="version is-missing" href="../../../v1.5/index.html">v1.5</a>
   </div>
 </div>
@@ -870,7 +870,7 @@ This API is new and unstable: it may change in any release, without a deprecatio
 <p>The BACF pitch shifter raises or lowers the pitch of a sound as it plays, by a ratio that may change every sample. It works on single notes and chords alike: an instrument, a voice, a synthesizer. A whammy pedal is one use. At a ratio of 1 the output is the input itself, with no latency.</p>
 </div>
 <div class="paragraph">
-<p>The BACF pitch shifter is a SOLA (Synchronized Overlap-Add) shifter, one of the methods surveyed in <a href="../pitch_shifting.html" class="xref page">Pitch Shifting</a>. The correlation that places its splices is bitstream autocorrelation (BACF), the same that underlies Q&#8217;s pitch detectors.</p>
+<p>The BACF pitch shifter is a SOLA (Synchronized Overlap-Add) shifter, one of the methods surveyed in <a href="../pitch_shifting.html" class="xref page">Pitch Shifting</a>. The correlation that places its splices is bitstream autocorrelation (BACF), the same that underlies Q&#8217;s pitch detectors. Dense chords may have no common period to track, so for those the shifter searches for the jump (see <a href="#_complex_chords">Complex Chords</a>).</p>
 </div>
 <div class="paragraph">
 <p>The shifter is implemented by a class named <code>bacf_pitch_shifter</code>.</p>
@@ -883,7 +883,7 @@ This API is new and unstable: it may change in any release, without a deprecatio
 <div class="sect2">
 <h3 id="_splicing_by_the_period"><a class="anchor" href="#_splicing_by_the_period"></a>Splicing by the Period</h3>
 <div class="paragraph">
-<p>A ring buffer read faster or slower than it is written shifts the pitch, and its read must jump as it catches up with the write or falls behind it (see <a href="../pitch_shifting.html" class="xref page">Pitch Shifting</a>). A crossfade from one read head to a second, a fixed distance away, hides the click but warbles: it blends two parts of the waveform that are out of phase. They line up only when that distance happens to be a whole number of periods of the audio. With the distance set to a whole number of periods, the warble is gone (<a href="#fig-sola-jump">Figure 1</a>).</p>
+<p>A ring buffer read faster or slower than it is written shifts the pitch, and its read head must jump as it catches up with the write head or falls behind it (see <a href="../pitch_shifting.html" class="xref page">Pitch Shifting</a>). A crossfade from one read head to a second, a fixed distance away, hides the click but warbles: it blends two parts of the waveform that are out of phase. They line up only when that distance happens to be a whole number of periods of the audio. With the distance set to a whole number of periods, the warble is gone (<a href="#fig-sola-jump">Figure 1</a>).</p>
 </div>
 <div id="fig-sola-jump" class="imageblock text-center">
 <div class="content">
@@ -892,7 +892,7 @@ This API is new and unstable: it may change in any release, without a deprecatio
 <div class="title">Figure 1. One splice on a tone shifted down a fourth</div>
 </div>
 <div class="paragraph">
-<p>Going up, the read plays a cycle twice; going down, it skips one; in between, it reads each cycle faster or slower (<a href="#fig-sola-cycles">Figure 2</a>). Pitch shifting is whole periods added or taken away, and the rest resampled.</p>
+<p>Going up, the read head plays a cycle twice; going down, it skips one; in between, it reads each cycle faster or slower (<a href="#fig-sola-cycles">Figure 2</a>). Pitch shifting is whole periods added or taken away, and the rest resampled.</p>
 </div>
 <div id="fig-sola-cycles" class="imageblock text-center">
 <div class="content">
@@ -912,10 +912,10 @@ This API is new and unstable: it may change in any release, without a deprecatio
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Pitch up:</strong> the read moves faster than the write and catches up with it. Before it reaches the newest sample, it jumps back one period, to the same point in the cycle, and carries on from there. Each jump replays a period, which is how a sound gets higher without getting shorter. The read stays only as far behind the write as the next crossfade needs, since a crossfade going up gains on the write.</p>
+<p><strong>Pitch up:</strong> the read head moves faster than the write head and catches up with it. Before it reaches the newest sample, it jumps back one period, to the same point in the cycle, and carries on from there. Each jump replays a period, which is how a sound gets higher without getting shorter. The read head stays only as far behind the write head as the next crossfade needs, since a crossfade going up gains on the write head.</p>
 </li>
 <li>
-<p><strong>Pitch down:</strong> the read moves slower than the write and falls behind. Once it is a whole period behind, it jumps forward, by as many periods as fit, to just behind the newest sample. Each jump skips periods, which is how a sound gets lower without getting longer. The crossfade then reads the newest samples, and falls behind them, so it never runs out.</p>
+<p><strong>Pitch down:</strong> the read head moves slower than the write head and falls behind. Once it is a whole period behind, it jumps forward, by as many periods as fit, to just behind the newest sample. Each jump skips periods, which is how a sound gets lower without getting longer. The crossfade then reads the newest samples, and falls behind them, so it never runs out.</p>
 </li>
 </ul>
 </div>
@@ -942,7 +942,19 @@ Your browser does not support the video tag.
 <p>The read heads are spaced by that lag, updated continuously as the music changes, so they stay in step with the waveform&#8217;s own period. For a single note, the distance is the note&#8217;s period, or a multiple of it; any multiple splices as well, so octave errors do no harm. For a chord, it is the chord&#8217;s common period, which for the open E chord in the video is twice the period of the low E. In that time, the six strings complete 2, 3, 4, 5, 6 and 8 cycles of E2, B2, E3, G#3, B3 and E4. Periods from 2.5 to 45 ms are found: enough for the lowest guitar note (12 ms), for the common period of an open E chord (24 ms), and for an open G (41 ms): its G, B and D stand at about 4:5:6, so the chord repeats only every four periods of its low G.</p>
 </div>
 <div class="paragraph">
-<p>The period is tracked continuously, one bitstream comparison at each zero crossing of the signal through a 1 kHz low pass, so a splice needs no search, only a refine: the jump moves by up to 4 samples, to where the full signal matches best. The tracked period is smoothed as Q&#8217;s period detectors smooth theirs: a new lock, or a jump to another period, is taken at once; anything else passes through a median of 3, which keeps a one-off misreading out of the splices, and an average.</p>
+<p>The period is tracked continuously, one bitstream comparison at each zero crossing of the signal through a 1 kHz low pass. The tracked period is smoothed as Q&#8217;s period detectors smooth theirs: a new lock, or a jump to another period, is taken at once; anything else passes through a median of 3, which keeps a one-off misreading out of the splices, and an average. Each splice then refines its jump by up to 4 samples, to where the signal matches best.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_complex_chords"><a class="anchor" href="#_complex_chords"></a>Complex Chords</h3>
+<div class="paragraph">
+<p>Dense chords with complex intervals, as well as intonation and tuning inaccuracies, leave the strings with no common period short enough to track. A jump by the tracked period then lines up some strings and puts the others out of tune.</p>
+</div>
+<div class="paragraph">
+<p>Shifting up by a semitone or more, the shifter scores a jump by the tracked period before each splice. The score adds how far the jump would detune the strings to how much the sound differs across the splice, so the lowest score is the splice least likely to be heard. If the tracked period scores badly, the shifter searches the <a href="../utility/best_lag.html#_crossing_lags" class="xref page"><code>crossing_lags</code></a> for the jump with the lowest score. The tracked period is kept unless it goes on scoring badly and another jump scores much lower.</p>
+</div>
+<div class="paragraph">
+<p>Going down, or up by less than a semitone, every splice is by the tracked period.</p>
 </div>
 </div>
 <div class="sect2">
@@ -952,37 +964,40 @@ Your browser does not support the video tag.
 </div>
 <div id="fig-sola-overlap-add" class="imageblock text-center">
 <div class="content">
-<a class="image" href="../../_images/bacf_pitch_shifter_overlap_add.svg"><img src="../../_images/bacf_pitch_shifter_overlap_add.svg" alt="Overlap-add of two reads one period apart" width="750px"></a>
+<a class="image" href="../../_images/bacf_pitch_shifter_overlap_add.svg"><img src="../../_images/bacf_pitch_shifter_overlap_add.svg" alt="Overlap-add of two read heads one period apart" width="750px"></a>
 </div>
-<div class="title">Figure 4. A splice: the read now, fading out, and the read shifted back by one period, fading in</div>
+<div class="title">Figure 4. A splice: the first read head, fading out, and the second, one period back, fading in</div>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_attacks"><a class="anchor" href="#_attacks"></a>Attacks</h3>
 <div class="paragraph">
-<p>The attack of a note is not periodic: the burst at its start, such as a pick leaving a string, a stick striking or a bow catching, happens once. A splice through it would repeat or cut it. So at each attack, found by a <code><a href="../misc/transient_detector.html" class="xref page">Transient Detector</a></code>, the shifter starts the read again at the attack&#8217;s own start, a millisecond before the detection:</p>
+<p>The attack of a note is not periodic: the burst at its start, such as a pick leaving a string, a stick striking or a bow catching, happens once. A splice through it would repeat or cut it. So at each attack the read head jumps to the start of the attack, a millisecond before the detection:</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Going down</strong>, at once. The read only falls behind, so the attack plays from its start, slowed.</p>
+<p><strong>Going down</strong>, at once. The read head only falls behind, so the attack plays from its start, slowed.</p>
 </li>
 <li>
-<p><strong>Going up</strong>, as soon as the new note&#8217;s period is found, and after the maximum latency (20 ms by default) at the latest. Until then, the previous note keeps playing.</p>
+<p><strong>Going up</strong>, as soon as there is a first estimate of the new note&#8217;s period, and after the maximum latency (10 ms by default) at the latest. Until then, the previous note keeps playing.</p>
 </li>
 </ul>
 </div>
 <div class="paragraph">
-<p>So going up, an attack comes out up to the maximum latency late. That is the latency the shifter reports (see <a href="#_latency">Latency</a>).</p>
+<p>So going up, an attack may come out late, by about the maximum latency. That is the latency the shifter reports (see <a href="#_latency">Latency</a>).</p>
 </div>
 <div class="paragraph">
-<p>At an attack the shifter also drops the old period and looks for the new note&#8217;s, on material from after the attack only: a new note has a new period, and splicing it by the old one would mismatch. With only material after the last attack tracked, a splice back never repeats the attack (a flam), and a splice forward never jumps over it.</p>
+<p>An attack is a sudden rise in level, found by a <code><a href="../misc/transient_detector.html" class="xref page">Transient Detector</a></code>, that also breaks the period: the waveform stops repeating. A pulse in a sustained sound, which goes on repeating, is not an attack, and the read head does not jump.</p>
+</div>
+<div class="paragraph">
+<p>Each attack plays once: when the read head is already at the attack, it does not jump. At an attack the shifter drops the old period and tracks the new note&#8217;s from the attack on, so no splice repeats the attack or jumps over it.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_at_rest"><a class="anchor" href="#_at_rest"></a>At Rest</h3>
 <div class="paragraph">
-<p>At a ratio of exactly 1, the next attack, or silence, returns the read to the input itself: from then on the output is the input, sample for sample, with no latency. Bending away from rest starts from there with no seam. A pull-up splices back from the newest sample; a dive simply lets the read fall behind.</p>
+<p>At a ratio of exactly 1, the next attack, or silence, returns the read head to the newest input sample: from then on the output is the input, sample for sample, with no latency. Bending away from rest starts from there with no seam. A pull-up splices back from the newest sample; a dive simply lets the read head fall behind.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1008,15 +1023,18 @@ Your browser does not support the video tag.
 <p><strong>At rest:</strong> none. The output is the input itself.</p>
 </li>
 <li>
-<p><strong>Going down:</strong> an attack comes out a millisecond behind the input, the pre-roll. Between attacks the read falls behind by at most a period and a crossfade, before a splice forward brings it back to the input: on average 2 to 11 ms behind on single notes and lines of notes, and 14 to 20 ms on chords, which splice on the period their notes have in common.</p>
+<p><strong>Going down:</strong> an attack usually comes out 1 to 5 ms late. Between attacks the read head falls behind by at most a period and a crossfade, before a splice forward brings it back to the input: on average 2 to 9 ms behind on single notes and lines of notes, and 14 to 18 ms on chords, which splice on the period their notes have in common.</p>
 </li>
 <li>
-<p><strong>Going up:</strong> between attacks the read stays the next crossfade&#8217;s headroom and up to a period behind: on average 2 to 8 ms on single notes and lines, 12 to 16 ms on chords. An attack in a line of notes comes out about 6 to 10 ms late; a note out of silence, with no period to go on, at most <code>latency()</code> late: the maximum latency (20 ms by default) and the millisecond of pre-roll.</p>
+<p><strong>Going up:</strong> an attack in a line of notes usually comes out 3 to 8 ms late, and an attack in a chord about 11 ms late: <code>latency()</code>, the maximum latency (10 ms by default) plus the millisecond before the attack. A splice under way finishes first, which can add a few milliseconds. Between attacks the read head stays the next crossfade&#8217;s headroom and up to a period behind: on average 2 to 6 ms on single notes and lines, 12 to 17 ms on chords.</p>
 </li>
 <li>
-<p><strong>Wide chords going up:</strong> a chord that repeats only every 41 ms, such as an open G chord on a guitar, cannot be matched until that much of it, and the match window, has been heard. Its attack still comes out on time, at its own pitch, and is shifted from about 50 ms on.</p>
+<p><strong>Wide chords going up:</strong> a chord that repeats only every 41 ms, such as an open G chord on a guitar, cannot be spliced by that period until slightly more than 41 ms of it has played.</p>
 </li>
 </ul>
+</div>
+<div class="paragraph">
+<p>Measured on guitar recordings, 13 of single notes and lines and 5 of chords, shifted by -12, -5, +5 and +12 semitones.</p>
 </div>
 </div>
 </div>
@@ -1032,7 +1050,7 @@ Your browser does not support the video tag.
 <p><strong>Noise and hum.</strong> As a note decays, a noise floor or mains hum close to its level spoils the match, and the splices land on mismatched material: a warble in the tail.</p>
 </li>
 <li>
-<p><strong>Distortion and heavy processing.</strong> Distortion keeps the highs flickering the way an attack does, so the transient detector finds attacks that are not there, and each one restarts the read (see <a href="#_attacks">Attacks</a>): a warble through the sustain.</p>
+<p><strong>Distortion and heavy processing.</strong> Distortion makes the highs fluctuate the way an attack does, which causes false triggers. Where the sound also does not repeat cleanly, the read head jumps (see <a href="#_attacks">Attacks</a>), and the sustain warbles.</p>
 </li>
 <li>
 <p><strong>A microphone.</strong> It adds the room&#8217;s noise, and on a miked amplifier the amplifier&#8217;s own noise and break-up on a loud chord.</p>
@@ -1062,7 +1080,7 @@ public:
 
                         bacf_pitch_shifter(
                            float sps
-                         , duration max_latency = duration{0.020}
+                         , duration max_latency = duration{0.010}
                         );
 
    float                operator()(float s, float ratio);
@@ -1121,7 +1139,7 @@ public:
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>bacf_pitch_shifter(sps [, l])</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Construct a <code>bacf_pitch_shifter</code> given <code>sps</code>
                                       (samples per second) and <code>l</code> (the maximum
-                                      latency, 20 ms if not given).</p></td>
+                                      latency, 10 ms if not given).</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>bacf_pitch_shifter(ps)</code></p></td>
@@ -1146,7 +1164,7 @@ C++ brace initialization may also be used.
 </table>
 </div>
 <div class="paragraph">
-<p>With a maximum latency of 0, an attack going up plays at once, at its own pitch, until its period is found, and is shifted from then on.</p>
+<p>With a maximum latency of 0, an attack going up plays at once, before its period is known.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1195,9 +1213,9 @@ C++ brace initialization may also be used.
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>ps.latency()</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Get the most an attack going up can come out
-                      late, in samples: the maximum latency
-                      plus a millisecond.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get how late an attack going up may come out,
+                      in samples: the maximum latency plus a
+                      millisecond.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>std::size_t</code></p></td>
 </tr>
 </tbody>
@@ -1261,7 +1279,7 @@ for (auto&amp; s : in)
 <table>
 <tr>
 <td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>Construct the shifter, with the default 20 ms maximum latency.</td>
+<td>Construct the shifter, with the default 10 ms maximum latency.</td>
 </tr>
 <tr>
 <td><i class="conum" data-value="2"></i><b>2</b></td>
@@ -1299,9 +1317,18 @@ Implementation details are subject to change without notice. Rely only on the ex
 </table>
 </div>
 <div class="sect2">
+<h3 id="_the_low_pass_chain"><a class="anchor" href="#_the_low_pass_chain"></a>The Low-Pass Chain</h3>
+<div class="paragraph">
+<p>The shifter reads, splices and tracks the input through a 1 kHz one-pole low pass, and undoes that low pass at the output, at 1 kHz times the ratio. Without it, a strummed chord shifted up sounds harsh.</p>
+</div>
+</div>
+<div class="sect2">
 <h3 id="_transient_detection"><a class="anchor" href="#_transient_detection"></a>Transient Detection</h3>
 <div class="paragraph">
-<p>The <code><a href="../misc/transient_detector.html" class="xref page">Transient Detector</a></code> finds the attacks by listening above 4 kHz, where an attack puts a burst of energy and a sustained note keeps little. A distorted signal keeps that band busy all the time, which is why distortion before the shifter makes it find false picks.</p>
+<p>The <code><a href="../misc/transient_detector.html" class="xref page">Transient Detector</a></code> detects a sudden rise in level above 4 kHz. An attack has a burst of energy in that band, and a sustained note has little. In a distorted signal the band fluctuates throughout, which causes false triggers.</p>
+</div>
+<div class="paragraph">
+<p>A pulse in a sustained sound also triggers the detector. The shifter then scores a jump by the period tracked before the trigger (see <a href="#_complex_chords">Complex Chords</a>). As long as the score is low, the sound still repeats. If it is still low when the read head is due to jump, the trigger is discarded.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1319,36 +1346,52 @@ Measured at 48 kHz in blocks of 32 samples (0.67 ms), on an Apple M2 and on an S
 </table>
 </div>
 <div class="paragraph">
-<p>Measured shifting an E chord by -12, -5 and +12 semitones, with the default 20 ms maximum latency:</p>
+<p>Measured with the default 10 ms maximum latency, shifted by -12, -5 and +12 semitones:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
-<col style="width: 33.3333%;">
-<col style="width: 33.3333%;">
-<col style="width: 33.3334%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
 </colgroup>
 <thead>
 <tr>
 <th class="tableblock halign-left valign-top"></th>
-<th class="tableblock halign-left valign-top">Apple M2</th>
-<th class="tableblock halign-left valign-top">STM32H723</th>
+<th class="tableblock halign-left valign-top">Apple M2, E chord</th>
+<th class="tableblock halign-left valign-top">Apple M2, fast line of single notes</th>
+<th class="tableblock halign-left valign-top">STM32H723, E chord (outdated)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">A sample, on average</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">14 to 17 ns (0.07 to 0.08%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">20 to 32 ns (0.10 to 0.15%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">23 to 69 ns (0.11 to 0.33%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">0.71 to 0.84 µs (3.4 to 4%)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Worst block of 32 samples</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">13 to 40 µs (2 to 6%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 to 31 µs (1 to 5%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 to 32 µs (1 to 5%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">96 to 102 µs (14 to 15%)</p></td>
 </tr>
 </tbody>
 </table>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="✏️ &#160;NOTE"></i>
+</td>
+<td class="content">
+The STM32H723 timing is outdated: it was measured on an earlier version of the shifter. It will be updated soon.
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
-<p>The worst blocks come at a splice: its refine compares the two sides of the jump at 9 offsets, about 4,000 multiply-adds at once. On the M2 they are mostly the operating system&#8217;s scheduling, not the shifter. The shifter allocates about 56 KB at 48 kHz, most of it the 45 ms history.</p>
+<p>Going up costs the most, more so on a fast line. The shifter allocates about 53 KB at 48 kHz, most of it the history.</p>
 </div>
 </div>
 </div>

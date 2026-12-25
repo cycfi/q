@@ -802,14 +802,14 @@
 <div class="nav-panel-explore" data-panel="explore">
   <div class="context">
     <span class="title">Q Audio DSP Library</span>
-    <span class="version">v1.6-beta.2</span>
+    <span class="version">v1.6-beta.3</span>
   </div>
   <ul class="components">
     <li class="component is-current">
       <div class="title"><a href="../../../v1.5/index.html">Q Audio DSP Library</a></div>
       <ul class="versions">
         <li class="version is-current">
-          <a href="../../index.html">v1.6-beta.2</a>
+          <a href="../../index.html">v1.6-beta.3</a>
         </li>
         <li class="version is-latest">
           <a href="../../../v1.5/index.html">v1.5</a>
@@ -835,9 +835,9 @@
   </ul>
 </nav>
 <div class="page-versions">
-  <button class="version-menu-toggle" title="Show other versions of page">v1.6-beta.2</button>
+  <button class="version-menu-toggle" title="Show other versions of page">v1.6-beta.3</button>
   <div class="version-menu">
-    <a class="version is-current" href="best_lag.html">v1.6-beta.2</a>
+    <a class="version is-current" href="best_lag.html">v1.6-beta.3</a>
     <a class="version" href="../../../v1.5/reference/utility/best_lag.html">v1.5</a>
   </div>
 </div>
@@ -852,10 +852,10 @@
 <h2 id="_overview"><a class="anchor" href="#_overview"></a>Overview</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p><code>best_lag</code> finds the lag at which the recent signal most resembles itself. For each candidate lag in a range, it scores the newest <code>window</code> samples against the samples <code>lag</code> back by <strong>normalized cross-correlation</strong> (NCC): their dot product divided by the square root of the product of their energies, so the score ignores level. A score of 1 is a perfect shape match, 0 is no correlation.</p>
+<p><code>best_lag</code> finds the lag at which the recent signal most resembles itself. It compares the newest <code>window</code> samples with the samples <code>lag</code> back by <strong>normalized cross-correlation</strong> (NCC): their dot product divided by the square root of the product of their energies, so the similarity ignores level. A similarity of 1 is a perfect shape match, 0 is no correlation.</p>
 </div>
 <div class="paragraph">
-<p>On a periodic signal the score peaks when the lag equals the period: the newest window and the window one period back are the same shape.</p>
+<p>On a periodic signal the similarity peaks when the lag equals the period: the newest window and the window one period back are the same shape.</p>
 </div>
 <div class="imageblock text-center">
 <div class="content">
@@ -873,7 +873,33 @@
 <div class="title">Figure 2. Zoomed view of the NCC peak (periodic signal, period 100.25): the parabola fit refines the integer best at lag 100 to a sub-sample peak at 100.25</div>
 </div>
 <div class="paragraph">
-<p><code>best_lag</code> makes no assumption of a fundamental, harmonics, or octaves. On a single note the lag is the period; on polyphonic material it is the best common quasi-period in range; on noise the similarity stays low. It serves loop and splice-point selection (sustain and freeze effects, WSOLA) and grain re-anchoring (PSOLA), and the similarity score measures how loopable the material is at that lag.</p>
+<p><code>best_lag</code> makes no assumption of a fundamental, harmonics, or octaves. On a single note the lag is the period, or a multiple of it when the range holds one; on polyphonic material it is the best common quasi-period in range; on noise the similarity stays low. It serves loop and splice-point selection (sustain and freeze effects, WSOLA) and grain re-anchoring (PSOLA), and the similarity measures how loopable the material is at that lag.</p>
+</div>
+<div class="paragraph">
+<p><code>best_lag</code> searches from the <code>crossing_lags</code> (see <a href="#_the_search">The Search</a>). A search with a score of its own can use them directly (see <a href="#_crossing_lags">Crossing Lags</a>).</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_the_search"><a class="anchor" href="#_the_search"></a>The Search</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Where a signal repeats, its zero crossings line up, so the distances between similar zero crossings are a short list of the lags at which it may repeat. <code>best_lag</code> compares the window at those lags, in place of every lag in the range, then moves from the best of them to the nearest peak.</p>
+</div>
+<div class="imageblock text-center">
+<div class="content">
+<a class="image" href="../../_images/crossing_lags.svg"><img src="../../_images/crossing_lags.svg" alt="Zero crossings and candidate lags" width="750px"></a>
+</div>
+<div class="title">Figure 3. The crossing lags of a low E string</div>
+</div>
+<div class="paragraph">
+<p>The top plot is 33 ms of the signal, the newest sample at the right. The large dots are the strongest zero crossings in the newest part of the signal. Each arc runs back to an earlier crossing of the same direction and similar height, and its length is a lag. In the bottom plot, the gray curve is the similarity at all 626 lags in the range, and the blue dots are the 7 crossing lags. The best lag, circled, is the period of the note, 12.2 ms.</p>
+</div>
+<div class="paragraph">
+<p>When the best similarity found this way is low, the signal may be changing inside the window, and <code>best_lag</code> also scans the whole range coarsely.</p>
+</div>
+<div class="paragraph">
+<p>The search does not visit every lag, so it can return a peak other than the highest. On 58 recordings, mostly guitar, searched from 60 Hz to 400 Hz at 44.1 kHz, it returned the highest peak at 94% of the points where the signal was tonal (a similarity of 0.9 or more), and at the rest a peak with a similarity at most 0.018 lower.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -882,7 +908,7 @@
 <i class="fa icon-note" title="✏️ &#160;NOTE"></i>
 </td>
 <td class="content">
-The cost is O(window × (max_lag - min_lag)). <code>best_lag</code> suits occasional, event-driven use: per hold, per splice, per grain. The search reads only integer indices, so a buffer whose integer indexing is cheap, such as a <code><a href="ring_buffer.html" class="xref page">ring_buffer</a></code>, serves best.
+<code>best_lag</code> suits occasional, event-driven use: per hold, per splice, per grain. On an M2, a call with a <code>window</code> of 2048 samples over that range takes about 30 µs on a steady low E, and 65 µs on average over the recordings. The search reads only integer indices, so a buffer whose integer indexing is cheap, such as a <code><a href="ring_buffer.html" class="xref page">ring_buffer</a></code>, serves best.
 </td>
 </tr>
 </table>
@@ -890,18 +916,18 @@ The cost is O(window × (max_lag - min_lag)). <code>best_lag</code> suits occasi
 </div>
 </div>
 <div class="sect1">
-<h2 id="_include"><a class="anchor" href="#_include"></a>Include</h2>
+<h2 id="_best_lag"><a class="anchor" href="#_best_lag"></a>Best Lag</h2>
 <div class="sectionbody">
+<div class="sect2">
+<h3 id="_include"><a class="anchor" href="#_include"></a>Include</h3>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">#include &lt;q/utility/best_lag.hpp&gt;</code></pre>
 </div>
 </div>
 </div>
-</div>
-<div class="sect1">
-<h2 id="_declaration"><a class="anchor" href="#_declaration"></a>Declaration</h2>
-<div class="sectionbody">
+<div class="sect2">
+<h3 id="_declaration"><a class="anchor" href="#_declaration"></a>Declaration</h3>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">struct lag_result
@@ -911,7 +937,8 @@ The cost is O(window × (max_lag - min_lag)). <code>best_lag</code> suits occasi
 };
 
 template &lt;typename Buffer&gt;
-lag_result best_lag(
+lag_result
+best_lag(
    Buffer const&amp; buf
  , std::size_t window
  , std::size_t min_lag
@@ -920,12 +947,10 @@ lag_result best_lag(
 </div>
 </div>
 </div>
-</div>
-<div class="sect1">
-<h2 id="_expressions"><a class="anchor" href="#_expressions"></a>Expressions</h2>
-<div class="sectionbody">
 <div class="sect2">
-<h3 id="_notation"><a class="anchor" href="#_notation"></a>Notation</h3>
+<h3 id="_expressions"><a class="anchor" href="#_expressions"></a>Expressions</h3>
+<div class="sect3">
+<h4 id="_notation"><a class="anchor" href="#_notation"></a>Notation</h4>
 <div class="dlist">
 <dl>
 <dt class="hdlist1"><code>buf</code>                 </dt>
@@ -947,8 +972,8 @@ lag_result best_lag(
 </dl>
 </div>
 </div>
-<div class="sect2">
-<h3 id="_functions"><a class="anchor" href="#_functions"></a>Functions</h3>
+<div class="sect3">
+<h4 id="_functions"><a class="anchor" href="#_functions"></a>Functions</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 33.3333%;">
@@ -986,8 +1011,8 @@ The buffer must hold at least <code>window + max_lag</code> samples of history (
 </table>
 </div>
 </div>
-<div class="sect2">
-<h3 id="_access"><a class="anchor" href="#_access"></a>Access</h3>
+<div class="sect3">
+<h4 id="_access"><a class="anchor" href="#_access"></a>Access</h4>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
 <col style="width: 33.3333%;">
@@ -1019,8 +1044,8 @@ The buffer must hold at least <code>window + max_lag</code> samples of history (
 </tbody>
 </table>
 </div>
-<div class="sect2">
-<h3 id="_example"><a class="anchor" href="#_example"></a>Example</h3>
+<div class="sect3">
+<h4 id="_example"><a class="anchor" href="#_example"></a>Example</h4>
 <div class="paragraph">
 <p>Measure the period of the input&#8217;s history, at <code>sps</code> samples per second, between 40 Hz and 500 Hz, and take it as the loop length when the material is loopable:</p>
 </div>
@@ -1055,6 +1080,328 @@ if (r.similarity &gt; 0.95f)                                 <i class="conum" da
 </tr>
 </table>
 </div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_crossing_lags"><a class="anchor" href="#_crossing_lags"></a>Crossing Lags</h2>
+<div class="sectionbody">
+<div class="admonitionblock caution">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-caution" title="🚧 &#160;UNSTABLE"></i>
+</td>
+<td class="content">
+This API is new and unstable: it may change in any release, without a deprecation, until it matures.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>crossing_lags</code> is a container of lags, in samples: those at which the newest <code>window</code> samples of a signal may repeat. Construct one from the signal&#8217;s history, then score each lag it holds, in place of every lag in the range. The lags are whole numbers in ascending order, no two of them within a sample of each other.</p>
+</div>
+<div class="paragraph">
+<p>A crossing counts only when the signal swings past a quarter of its RMS level on both sides of zero, so ripple around zero adds none. Two crossings give a lag when they have the same direction and the half cycles next to them are of similar height.</p>
+</div>
+<div class="paragraph">
+<p>A search that uses the lags should look a few samples around each one: on a chord, the best lag may be some samples away from any one crossing&#8217;s. It also needs a fallback: a signal that does not cross zero gives no lags, and a note that changes inside the window may give none of the right ones.</p>
+</div>
+<div class="sect2">
+<h3 id="_include_2"><a class="anchor" href="#_include_2"></a>Include</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">#include &lt;q/utility/best_lag.hpp&gt;</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_declaration_2"><a class="anchor" href="#_declaration_2"></a>Declaration</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">class crossing_lags
+{
+public:
+
+   static constexpr std::size_t  capacity = 96;
+   static constexpr float        hysteresis = 0.25f;
+
+   using lag_list = std::array&lt;std::uint32_t, capacity&gt;;
+   using const_iterator = lag_list::const_iterator;
+
+                     template &lt;typename Buffer&gt;
+                     crossing_lags(
+                        Buffer const&amp; buf
+                      , std::size_t window
+                      , std::size_t min_lag
+                      , std::size_t max_lag
+                      , std::size_t step = 1
+                     );
+
+   std::size_t       size() const;
+   bool              empty() const;
+   const_iterator    begin() const;
+   const_iterator    end() const;
+};</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_expressions_2"><a class="anchor" href="#_expressions_2"></a>Expressions</h3>
+<div class="sect3">
+<h4 id="_notation_2"><a class="anchor" href="#_notation_2"></a>Notation</h4>
+<div class="dlist">
+<dl>
+<dt class="hdlist1"><code>buf</code>                 </dt>
+<dd>
+<p>A buffer indexable with <code>std::size_t</code>, where index 0 refers to the newest element, e.g. <code><a href="ring_buffer.html" class="xref page">ring_buffer</a></code>.</p>
+</dd>
+<dt class="hdlist1"><code>window</code>              </dt>
+<dd>
+<p>Object of type <code>std::size_t</code>: the window length, in samples.</p>
+</dd>
+<dt class="hdlist1"><code>min_lag</code>, <code>max_lag</code>  </dt>
+<dd>
+<p>Objects of type <code>std::size_t</code>: the inclusive lag range, in samples.</p>
+</dd>
+<dt class="hdlist1"><code>step</code>                </dt>
+<dd>
+<p>Object of type <code>std::size_t</code>: read every <code>step</code>-th sample.</p>
+</dd>
+<dt class="hdlist1"><code>lags</code>, <code>a</code>, <code>b</code>      </dt>
+<dd>
+<p>Objects of type <code>crossing_lags</code>.</p>
+</dd>
+</dl>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_type_definitions"><a class="anchor" href="#_type_definitions"></a>Type Definitions</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 33.3333%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Expression</th>
+<th class="tableblock halign-left valign-top">Semantics</th>
+<th class="tableblock halign-left valign-top">Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags::lag_list</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the type of the lags' storage.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>std::array&lt;std::uint32_t, 96&gt;</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags::const_iterator</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the iterator type.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lag_list::const_iterator</code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_constructors_and_assignment"><a class="anchor" href="#_constructors_and_assignment"></a>Constructors and Assignment</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 50%;">
+<col style="width: 50%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Expression</th>
+<th class="tableblock halign-left valign-top">Semantics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags(buf, window, min_lag, max_lag [, step])</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Construct a <code>crossing_lags</code> with the lags in
+                                                            [<code>min_lag</code>, <code>max_lag</code>] at which the newest
+                                                            <code>window</code> samples of <code>buf</code> may repeat.
+                                                            Default: <code>step=1</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags(lags)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Copy construct from <code>crossing_lags lags</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>a = b</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Assign <code>b</code> to <code>a</code>.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="✏️ &#160;NOTE"></i>
+</td>
+<td class="content">
+C++ brace initialization may also be used.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p>A <code>step</code> above 1 makes the construction faster on a signal that is low-passed enough to be read that sparsely. The lags are in samples whatever the <code>step</code>.</p>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="⚠️ &#160;WARNING"></i>
+</td>
+<td class="content">
+The buffer must hold at least <code>window + max_lag</code> samples of history. Reading beyond the available history is undefined behavior.
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_accessors"><a class="anchor" href="#_accessors"></a>Accessors</h4>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 33.3333%;">
+<col style="width: 33.3333%;">
+<col style="width: 33.3334%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Expression</th>
+<th class="tableblock halign-left valign-top">Semantics</th>
+<th class="tableblock halign-left valign-top">Return Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lags.begin()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the iterator to the shortest lag.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags::const_iterator</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lags.end()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the iterator past the longest lag.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags::const_iterator</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lags.size()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the number of lags.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>std::size_t</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lags.empty()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get whether there are no lags.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>bool</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags::capacity</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the most lags held, 96. When there
+                                  are more, the shortest are kept.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>std::size_t</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>crossing_lags::hysteresis</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Get the swing past zero that a crossing
+                                  needs, as a fraction of the RMS level.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>float</code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect3">
+<h4 id="_example_2"><a class="anchor" href="#_example_2"></a>Example</h4>
+<div class="paragraph">
+<p>Find the lag, between 40 Hz and 500 Hz at <code>sps</code> samples per second, that a score of your own rates the best:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">#include &lt;q/utility/best_lag.hpp&gt;
+#include &lt;q/utility/ring_buffer.hpp&gt;
+...
+namespace q = cycfi::q;
+
+extern q::ring_buffer&lt;float&gt; hist;  // the input's history, newest first
+float score(q::ring_buffer&lt;float&gt; const&amp; hist, std::size_t lag);
+...
+auto min_lag = std::size_t(sps / 500);
+auto max_lag = std::size_t(sps / 40);
+
+std::size_t best = 0;                                              <i class="conum" data-value="1"></i><b>(1)</b>
+float highest = 0.0f;
+for (std::size_t lag :
+   q::crossing_lags{hist, 2048, min_lag, max_lag})                 <i class="conum" data-value="2"></i><b>(2)</b>
+{
+   if (auto s = score(hist, lag); s &gt; highest)                     <i class="conum" data-value="3"></i><b>(3)</b>
+   {
+      highest = s;
+      best = lag;
+   }
+}</code></pre>
+</div>
+</div>
+<div class="colist arabic">
+<table>
+<tr>
+<td><i class="conum" data-value="1"></i><b>1</b></td>
+<td><code>best</code> stays 0 when there are no lags, or none scores above 0.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="2"></i><b>2</b></td>
+<td>Construct the lags at which the newest 2048 samples may repeat.</td>
+</tr>
+<tr>
+<td><i class="conum" data-value="3"></i><b>3</b></td>
+<td>Score only those lags.</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_implementation_details"><a class="anchor" href="#_implementation_details"></a>Implementation Details</h2>
+<div class="sectionbody">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="✏️ &#160;NOTE"></i>
+</td>
+<td class="content">
+Implementation details are subject to change without notice. Rely only on the expressions above.
+</td>
+</tr>
+</table>
+</div>
+<div class="paragraph">
+<p><code>crossing_lags</code> measures its lags from four crossings: the two strongest rising and the two strongest falling ones in the newest part of the window, a longest lag&#8217;s worth at most.</p>
+</div>
+<div class="paragraph">
+<p><code>best_lag</code> proceeds in four steps:</p>
+</div>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Compute the similarity at each crossing lag and keep the best three.</p>
+</li>
+<li>
+<p>From the best one, and from any of the other two that is nearly as good, move one lag at a time toward the higher similarity, up to the peak. Keep the highest peak.</p>
+</li>
+<li>
+<p>If that peak&#8217;s similarity is low, compute the similarity at every other lag in the range, over a sparse sampling of the window, and move to the peak from the best of these too.</p>
+</li>
+<li>
+<p>Fit the parabola through the peak and its two neighbors.</p>
+</li>
+</ol>
 </div>
 </div>
 </div>
