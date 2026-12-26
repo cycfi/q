@@ -41,3 +41,15 @@ TEST_CASE("Test_frequency_to_pitch_conversion")
       }
    }
 }
+
+TEST_CASE("Test_pitch_names_enharmonic_aliases")
+{
+   for (auto oct = 0; oct != 8; ++oct)
+   {
+      CHECK(as_double(q::pitch_names::Ab[oct]) == as_double(q::pitch_names::Gs[oct]));
+      CHECK(as_double(q::pitch_names::Bb[oct]) == as_double(q::pitch_names::As[oct]));
+      CHECK(as_double(q::pitch_names::Db[oct]) == as_double(q::pitch_names::Cs[oct]));
+      CHECK(as_double(q::pitch_names::Eb[oct]) == as_double(q::pitch_names::Ds[oct]));
+      CHECK(as_double(q::pitch_names::Gb[oct]) == as_double(q::pitch_names::Fs[oct]));
+   }
+}
