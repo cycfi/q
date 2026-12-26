@@ -86,7 +86,7 @@ namespace cycfi::q
    inline void bitset<T>::set(std::size_t i, bool val)
    {
       // Check that we don't get past the storage
-      if (i > size())
+      if (i >= size())
          return;
 
       auto mask = 1 << (i % value_size);
@@ -98,7 +98,7 @@ namespace cycfi::q
    inline bool bitset<T>::get(std::size_t i) const
    {
       // Check we don't get past the storage
-      if (i > size())
+      if (i >= size())
          return 0;
 
       auto mask = one << (i % value_size);

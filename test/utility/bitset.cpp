@@ -99,3 +99,13 @@ TEST_CASE("Test_bitset_64")
    CHECK(bs.get(126));
    CHECK(!bs.get(127));
 }
+
+TEST_CASE("Test_bitset_get_set_past_end")
+{
+   q::bitset<std::uint64_t> bs{ 128 };
+
+   bs.set(128, true);
+   CHECK(!bs.get(128));
+   CHECK(bs.data()[0] == 0x0000000000000000);
+   CHECK(bs.data()[1] == 0x0000000000000000);
+}
