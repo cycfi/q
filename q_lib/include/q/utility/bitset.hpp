@@ -89,7 +89,7 @@ namespace cycfi::q
       if (i > size())
          return;
 
-      auto mask = 1 << (i % value_size);
+      auto mask = one << (i % value_size);
       auto& ref = _bits[i / value_size];
       ref ^= (-T(val) ^ ref) & mask;
    }

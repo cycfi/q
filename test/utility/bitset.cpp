@@ -99,3 +99,24 @@ TEST_CASE("Test_bitset_64")
    CHECK(bs.get(126));
    CHECK(!bs.get(127));
 }
+
+TEST_CASE("Test_bitset_64_set_single_high_bits")
+{
+   q::bitset<std::uint64_t> bs{ 128 };
+
+   bs.set(31, true);
+   CHECK(bs.data()[0] == 0x0000000080000000);
+   CHECK(!bs.get(32));
+
+   bs.clear();
+   bs.set(40, true);
+   CHECK(bs.data()[0] == 0x0000010000000000);
+   CHECK(bs.get(40));
+
+   bs.set(127, true);
+   CHECK(bs.data()[1] == 0x8000000000000000);
+   CHECK(bs.get(127));
+
+   bs.set(127, false);
+   CHECK(bs.data()[1] == 0x0000000000000000);
+}
