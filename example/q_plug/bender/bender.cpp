@@ -45,7 +45,7 @@ namespace cycfi::q_plug
          "",                             // url
          "",                             // manual_url
          "",                             // support_url
-         "0.1.0",                        // version
+         "1.0.0",                        // version
          "Pitch bend for a whole sound, chords included, with formants",
          features,
          {800, 420},                     // view size

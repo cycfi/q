@@ -56,7 +56,7 @@ make_clapfirst_plugins(
    ENTRY_SOURCE "${Q_PLUG_ROOT}/src/clap/q_plug_entry.cpp"
 
    BUNDLE_IDENTIFIER "com.qplug.bender"
-   BUNDLE_VERSION   "${q_plug_VERSION}"
+   BUNDLE_VERSION   "1.0.0"
 
    COPY_AFTER_BUILD FALSE
    WINDOWS_FOLDER_VST3 TRUE      # a bundle, so its fonts go inside
