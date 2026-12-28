@@ -19,28 +19,18 @@ env:
   BUILD_TYPE: Release
 jobs:
   build:
-    name: ${{ matrix.config.name }}
-    runs-on: ${{ matrix.config.os }}
+    name: ${{ matrix.name }}
+    runs-on: ${{ startsWith(matrix.name, 'macOS') && 'macos-15-intel' || startsWith(matrix.name, 'Windows') && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        config:
-        - name: "Windows Latest MSVC"
-          # The newest Visual Studio on the image, found by vswhere, so a new
-          # VS release on windows-latest does not break the build.
-          os: windows-latest
-          cc: "cl"
-          cxx: "cl"
-          msvc: true
-        - name: "Ubuntu Latest GCC"
-          os: ubuntu-latest
-          cc: "gcc"
-          cxx: "g++"
-        - name: "macOS Latest Clang"
-          os: macos-15-intel
-          cpp_version: 20
-          cc: "clang"
-          cxx: "clang++"
+        # The newest Visual Studio on the image, found by vswhere, so a new VS
+        # release on windows-latest does not break the build.
+        name: ["Windows Latest MSVC", "Ubuntu Latest GCC", "macOS Latest Clang"]
+        exclude:
+        # A Mac runs these nightly for develop (local_macos.py). A pull
+        # request's stay here.
+        - name: ${{ github.event_name == 'pull_request' && 'none' || 'macOS Latest Clang' }}
     steps:
     - name: Checkout
       uses: actions/checkout@v5
@@ -61,11 +51,19 @@ jobs:
     - name: Configure
       shell: cmake -P {0}
       run: |
-        set(ENV{CC} ${{ matrix.config.cc }})
-        set(ENV{CXX} ${{ matrix.config.cxx }})
+        if ("${{ runner.os }}" STREQUAL "Windows")
+          set(ENV{CC} cl)
+          set(ENV{CXX} cl)
+        elseif ("${{ runner.os }}" STREQUAL "Linux")
+          set(ENV{CC} gcc)
+          set(ENV{CXX} g++)
+        else()
+          set(ENV{CC} clang)
+          set(ENV{CXX} clang++)
+        endif()
         # If we are on windows, run the environment script, parse it with cmake
         # and set environment variables with it (required for Visual Studio)
-        if ("${{ matrix.config.msvc }}" STREQUAL "true")
+        if ("${{ runner.os }}" STREQUAL "Windows")
           execute_process(
             COMMAND "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
               -latest -products * -property installationPath
@@ -103,7 +101,7 @@ jobs:
       run: |
         # If we are on windows, run the environment script, parse it with cmake
         # and set environment variables with it (required for Visual Studio)
-        if ("${{ matrix.config.msvc }}" STREQUAL "true")
+        if ("${{ runner.os }}" STREQUAL "Windows")
           execute_process(
             COMMAND "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
               -latest -products * -property installationPath

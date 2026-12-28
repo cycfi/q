@@ -4,40 +4,51 @@
 #
 #  Distributed under the MIT License (https://opensource.org/licenses/MIT)
 ###############################################################################
-# Runs on a Mac the macOS jobs that GitHub cancelled for want of a runner.
-# For each workflow below, it takes the latest develop run, once completed,
-# builds and tests that run's commit in a temporary worktree, and records the
-# result as a commit status, "local / <workflow> / <job>". It then reruns the
-# run's Status job, if it has one, which redraws the badge and the build grid.
+# Runs Q's macOS CI on a Mac, nightly: GitHub is too short of macOS runners.
+# Builds and tests the tip of develop in temporary worktrees, each job as an
+# Intel and as an ARM build, and records each result as a commit status,
+# "local / <workflow> / <job> (<arch>)". A job that already has a result on
+# that commit is not run again. It then reruns the Status job of build.yml's
+# latest develop run, which redraws the badge and the build grid.
 #
-#   local_macos.py --dry-run     # list the missed jobs
+#   local_macos.py --dry-run     # list the jobs still to run
 #   local_macos.py --no-report   # run them, and publish nothing
-#   local_macos.py
+#   local_macos.py --arch ARM --only build.yml
 #
-# Only commits already on origin's develop are built, never a pull request's.
-# The jobs mirror the workflows' own steps: change one, change the other. The
+# Only commits already on origin's develop are built, never a pull request's:
+# those keep their macOS jobs on GitHub. The jobs mirror the workflows' own
+# steps, where the workflow has a macOS job: change one, change the other. The
 # AudioUnit tests are left out, as they replace installed components, and no
-# plugin editor is opened. Needs gh, signed in, and pkg-config.
+# plugin editor is opened. On an ARM Mac, the Intel builds run under Rosetta.
+# Needs gh, signed in, and pkg-config.
 
 import argparse
+import fcntl
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = 'cycfi/q'
 ROOT = Path(__file__).resolve().parents[2]
-NO_RUNNER = 'not acquired by Runner'
 NO_AU = r'\.au$'
 NO_VALIDATORS = r'\.(clap|vst3|au)$'
 NO_DEVICES = (r'^test_(midi_loopback|midi2_loopback'
               r'|midi2_endpoint_loopback|audio_stream)$')
+STEP_TIMEOUT = 3 * 60 * 60
 
+ARCHS = {'Intel': 'x86_64', 'ARM': 'arm64'}
 PLUG = ['-DQ_BUILD_PLUG=ON']
+
+# CoreMIDI packs its packets unaligned on Intel, by design.
+SANITIZE_IGNORE = '''[alignment]
+src:*/libremidi/backends/coremidi/*
+src:*/CoreMIDI.framework/*
+'''
 
 
 def job(config='Release', args=(), **options):
@@ -53,37 +64,38 @@ def sanitizer(names, extra, exclude):
     return job('RelWithDebInfo', PLUG, env=env, exclude=exclude)
 
 
-# Workflow, then a pattern for the job's name.
+# Workflow, then the job's name. The quickest come first.
 JOBS = {
-    'build.yml': {
-        r'macOS Latest Clang': job(),
-    },
-    'q_plug.yml': {
-        r'macOS Quartz2D': job(args=PLUG),
-        r'macOS Quartz2D \(outside Q\)': job('Debug', outside=True),
-    },
-    'q_plug-backends.yml': {
-        r'macOS Skia': job(args=PLUG + ['-DELEMENTS_SKIA=ON']),
-        r'macOS Cairo': job(args=PLUG + ['-DELEMENTS_CAIRO=ON']),
-        r'macOS Xcode': job(args=PLUG, generator='Xcode'),
-    },
-    'sanitize.yml': {
-        r'ASan macOS': sanitizer(
-            'address,undefined',
-            '-fno-sanitize=vptr -fno-sanitize-recover=undefined',
-            NO_VALIDATORS),
-        r'TSan macOS': sanitizer(
-            'thread', '', f'{NO_VALIDATORS}|{NO_DEVICES}'),
-    },
     'getting-started.yml': {
-        r'macos-.* \(submodules=recursive\)': job(
+        'macOS (submodules=recursive)': job(
             None, generator=None, target='example_sin_osc'),
-        r'macos-.* \(submodules=false\)': job(
+        'macOS (submodules=false)': job(
             None, generator=None, target='example_sin_osc',
             submodules=False),
     },
+    'build.yml': {
+        'macOS Latest Clang': job(),
+    },
+    'q_plug.yml': {
+        'macOS Quartz2D (outside Q)': job('Debug', outside=True),
+        'macOS Quartz2D': job(args=PLUG),
+    },
     'q_plug-getting-started.yml': {
-        r'macos-.*': job('Debug', PLUG),
+        'macOS': job('Debug', PLUG),
+    },
+    'q_plug-backends.yml': {
+        'macOS Skia': job(args=PLUG + ['-DELEMENTS_SKIA=ON']),
+        'macOS Cairo': job(args=PLUG + ['-DELEMENTS_CAIRO=ON']),
+        'macOS Xcode': job(args=PLUG, generator='Xcode'),
+    },
+    'sanitize.yml': {
+        'TSan macOS': sanitizer(
+            'thread', '', f'{NO_VALIDATORS}|{NO_DEVICES}'),
+        'ASan macOS': sanitizer(
+            'address,undefined',
+            '-fno-sanitize=vptr -fno-sanitize-recover=undefined'
+            ' -fsanitize-ignorelist={ignorelist}',
+            NO_VALIDATORS),
     },
 }
 
@@ -95,62 +107,70 @@ def gh(path):
 
 
 def git(*args):
-    subprocess.run(['git', '-C', str(ROOT), *args], check=True)
+    return subprocess.run(['git', '-C', str(ROOT), *args], check=True,
+                          capture_output=True, text=True).stdout.strip()
 
 
-def on_develop(sha):
-    return subprocess.run(
-        ['git', '-C', str(ROOT), 'merge-base', '--is-ancestor', sha,
-         'origin/develop'], capture_output=True).returncode == 0
-
-
-def latest_run(workflow):
-    runs = gh(f'actions/workflows/{workflow}/runs'
-              '?branch=develop&per_page=20')
-    for run in runs['workflow_runs']:
-        # A fork's branch may be called develop too.
-        if (run['event'] != 'pull_request'
-                and run['head_repository']['full_name'] == REPO
-                and on_develop(run['head_sha'])):
-            return run if run['status'] == 'completed' else None
-    return None
-
-
-def had_no_runner(j):
-    if j['conclusion'] != 'cancelled' or j['steps']:
-        return False
-    notes = gh(f'check-runs/{j["id"]}/annotations')
-    return any(NO_RUNNER in n['message'] for n in notes)
-
-
-def missed_jobs():
+def remaining_jobs(sha, archs):
+    statuses = gh(f'commits/{sha}/status?per_page=100')['statuses']
+    done = {s['context'] for s in statuses}
     for workflow, specs in JOBS.items():
-        run = latest_run(workflow)
-        if not run:
-            continue
-        sha = run['head_sha']
-        statuses = gh(f'commits/{sha}/status?per_page=100')['statuses']
-        done = {s['context'] for s in statuses}
-        jobs = gh(f'actions/runs/{run["id"]}/jobs?per_page=100')['jobs']
-        for j in jobs:
-            context = f'local / {workflow} / {j["name"]}'
-            spec = next((s for pattern, s in specs.items()
-                         if re.fullmatch(pattern, j['name'])), None)
-            if spec and context not in done and had_no_runner(j):
-                yield {'run': run['id'], 'sha': sha, 'context': context,
-                       'spec': spec, 'jobs': jobs}
+        for name, spec in specs.items():
+            for arch in archs:
+                context = f'local / {workflow} / {name} ({arch})'
+                if context not in done:
+                    yield {'context': context, 'spec': spec, 'arch': arch}
 
 
-def build_and_test(spec, source, tools, parallel):
+def run(command, env, log):
+    command = [str(c) for c in command]
+    print('+', ' '.join(command), file=log, flush=True)
+    try:
+        return subprocess.run(command, env=env, stdout=log, stderr=log,
+                              timeout=STEP_TIMEOUT).returncode == 0
+    except subprocess.TimeoutExpired:
+        print('timed out', file=log, flush=True)
+        return False
+
+
+# The validators are universal, and would otherwise run natively, and refuse
+# a plugin built for the other architecture. CMake writes their paths into the
+# tests, so they are given to it.
+def validators_as(arch, temp):
+    args = []
+    cache = Path.home() / '.cache/cycfi/q_plug-validators'
+    for variable, pattern in {
+            'CLAP_VALIDATOR': 'clap-validator-*/binaries/clap-validator',
+            'PLUGINVAL': 'pluginval-*/pluginval.app/Contents/MacOS/pluginval',
+            }.items():
+        found = sorted(cache.glob(pattern))
+        if found:
+            wrapper = temp / variable.lower()
+            wrapper.write_text(
+                f'#!/bin/sh\nexec arch -{arch} "{found[-1]}" "$@"\n')
+            wrapper.chmod(0o755)
+            args += [f'-D{variable}={wrapper}']
+    return args
+
+
+def build_and_test(spec, arch, source, tools, parallel, log):
+    temp = source.parent
+    ignorelist = temp / 'sanitize_ignore.txt'
+    ignorelist.write_text(SANITIZE_IGNORE)
+    env = os.environ | {'Q_PLUG_SKIP_GUI_TESTS': '1',
+                        'CMAKE_OSX_ARCHITECTURES': arch}
+    env |= {k: v.replace('{ignorelist}', str(ignorelist))
+            for k, v in spec.get('env', {}).items()}
+
     build = source / 'build'
-    env = os.environ | {'Q_PLUG_SKIP_GUI_TESTS': '1'} | spec.get('env', {})
+    args = spec['args']
     if spec.get('outside'):
-        gain = source.parent / 'gain'
+        gain = temp / 'gain'
         shutil.copytree(source / 'example/q_plug/gain', gain)
-        spec = spec | {'args': [f'-DQ_ROOT={source}']}
+        args = [f'-DQ_ROOT={source}']
         source, build = gain, gain / 'build'
 
-    configure = [tools['cmake'], '-S', source, '-B', build, *spec['args']]
+    configure = [tools['cmake'], '-S', source, '-B', build, *args]
     generator = spec.get('generator', 'Ninja')
     if generator:
         configure += ['-G', generator]
@@ -166,51 +186,52 @@ def build_and_test(spec, source, tools, parallel):
     if 'target' in spec:
         compile_ += ['--target', spec['target']]
 
-    steps = [configure, compile_]
-    if 'target' not in spec and not spec.get('outside'):
-        steps.append([tools['ctest'], '--test-dir', build, *config,
-                      '--output-on-failure', '-E',
-                      spec.get('exclude', NO_AU)])
-    for step in steps:
-        step = [str(s) for s in step]
-        print('+', ' '.join(step), flush=True)
-        if subprocess.run(step, env=env).returncode != 0:
-            return False
+    if not run(configure, env, log) or not run(compile_, env, log):
+        return False
     if spec.get('outside'):
         return all((build / 'products' / f'QPlug Gain.{ext}').exists()
                    for ext in ('app', 'clap', 'vst3'))
-    return True
+    if 'target' in spec:
+        return any(p.is_file() for p in build.rglob(f'{spec["target"]}*'))
+    if arch != os.uname().machine:
+        if not run(configure + validators_as(arch, temp), env, log):
+            return False
+    return run([tools['ctest'], '--test-dir', build, *config,
+                '--output-on-failure', '-E', spec.get('exclude', NO_AU)],
+               env, log)
 
 
-def run_job(missed, tools, parallel):
+def run_job(item, sha, tools, parallel, log):
     temp = Path(tempfile.mkdtemp(prefix='q_local_macos_'))
     source = temp / 'q'
     try:
-        git('worktree', 'add', '--quiet', '--detach', str(source),
-            missed['sha'])
-        if missed['spec'].get('submodules', True):
+        git('worktree', 'add', '--quiet', '--detach', str(source), sha)
+        if item['spec'].get('submodules', True):
             subprocess.run(['git', '-C', str(source), 'submodule', 'update',
                             '--quiet', '--init', '--recursive'], check=True)
-        return build_and_test(missed['spec'], source, tools, parallel)
+        return build_and_test(item['spec'], ARCHS[item['arch']], source,
+                              tools, parallel, log)
     finally:
         git('worktree', 'remove', '--force', str(source))
         shutil.rmtree(temp, ignore_errors=True)
 
 
-def report(missed, passed):
+def report(item, sha, passed):
     subprocess.run(
-        ['gh', 'api', '--silent', f'repos/{REPO}/statuses/{missed["sha"]}',
+        ['gh', 'api', '--silent', f'repos/{REPO}/statuses/{sha}',
          '-f', f'state={"success" if passed else "failure"}',
-         '-f', f'context={missed["context"]}',
-         '-f', 'description=Run on a local Mac: GitHub had no runner'],
-        check=True)
+         '-f', f'context={item["context"]}',
+         '-f', 'description=Run on a local Mac'], check=True)
 
 
-def redraw(missed):
-    for j in missed['jobs']:
-        if j['name'] == 'Status':
-            subprocess.run(['gh', 'run', 'rerun', '--repo', REPO,
-                            '--job', str(j['id'])], check=True)
+def redraw():
+    runs = gh('actions/workflows/build.yml/runs'
+              '?branch=develop&event=push&status=completed&per_page=1')
+    for r in runs['workflow_runs']:
+        for j in gh(f'actions/runs/{r["id"]}/jobs?per_page=100')['jobs']:
+            if j['name'] == 'Status':
+                subprocess.run(['gh', 'run', 'rerun', '--repo', REPO,
+                                '--job', str(j['id'])], check=True)
 
 
 def main():
@@ -218,6 +239,8 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--no-report', action='store_true')
     ap.add_argument('--only', default='', help='jobs whose name contains')
+    ap.add_argument('--arch', choices=ARCHS, help='Intel or ARM alone')
+    ap.add_argument('--logs', type=Path, help='keep each job\'s log here')
     ap.add_argument('--cmake', default='cmake')
     ap.add_argument('--ninja', default='ninja')
     ap.add_argument('--parallel', default=max(1, os.cpu_count() // 2))
@@ -231,26 +254,46 @@ def main():
              'ctest': str(Path(cmake).with_name('ctest'))}
     os.nice(10)
 
-    git('fetch', '--quiet', 'origin', 'develop')
-    missed = [m for m in missed_jobs() if args.only in m['context']]
-    results, runs = [], {}
-    for m in missed:
-        if args.dry_run:
-            print(f'missed: {m["context"]} at {m["sha"][:8]}')
-            continue
-        passed = run_job(m, tools, args.parallel)
-        results.append((m['context'], passed))
-        if not args.no_report:
-            report(m, passed)
-            runs[m['run']] = m
-    for m in runs.values():
-        redraw(m)
+    lock = open(Path(tempfile.gettempdir()) / 'cycfi_local_macos.lock', 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit('local_macos: already running')
 
-    if not missed:
-        print('No macOS job was missed')
-    for context, passed in results:
-        print(f'{"pass" if passed else "FAIL"}: {context}')
-    sys.exit(0 if all(passed for _, passed in results) else 1)
+    git('fetch', '--quiet', 'origin', 'develop')
+    sha = git('rev-parse', 'origin/develop')
+    archs = [args.arch] if args.arch else list(ARCHS)
+    items = [i for i in remaining_jobs(sha, archs)
+             if args.only in i['context']]
+    if not items:
+        print(f'Nothing to run: {sha[:8]} has every result')
+        return
+    if args.dry_run:
+        for i in items:
+            print(f'to run: {i["context"]} at {sha[:8]}')
+        return
+
+    logs = args.logs or Path(tempfile.mkdtemp(prefix='q_local_macos_logs_'))
+    logs.mkdir(parents=True, exist_ok=True)
+    failed = False
+    for i in items:
+        name = i['context'].removeprefix('local / ').replace(' / ', '-')
+        path = logs / (name.replace(' ', '_') + '.log')
+        start = time.monotonic()
+        with open(path, 'w') as log:
+            passed = run_job(i, sha, tools, args.parallel, log)
+        minutes = (time.monotonic() - start) / 60
+        print(f'{"pass" if passed else "FAIL"}: {i["context"]}'
+              f' ({minutes:.0f} min)' + ('' if passed else f', see {path}'),
+              flush=True)
+        failed |= not passed
+        if passed and not args.logs:
+            path.unlink()
+        if not args.no_report:
+            report(i, sha, passed)
+    if not args.no_report:
+        redraw()
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == '__main__':

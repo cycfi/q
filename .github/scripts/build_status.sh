@@ -10,9 +10,10 @@
 # develop run: this run for the workflow calling it, the latest completed run
 # for the others. Cells are prefixed Q or QPlug. The badge is build.yml's.
 #
-# A job cancelled before it got a runner takes the result local_macos.py left
-# on the commit, if any, and its cell is marked "(local)". A job that ran
-# keeps its own result. Needs GH_TOKEN, and runs from the repository root.
+# The macOS jobs run nightly on a Mac, not on GitHub: local_macos.py leaves
+# their results on the commit it built, as statuses. The grid takes them from
+# the newest develop commit that has any. Needs GH_TOKEN, and runs from the
+# repository root.
 
 set -euo pipefail
 
@@ -23,30 +24,41 @@ workflows=(
 )
 
 : > jobs.jsonl
+
+# {"<workflow>": [{name, conclusion}, ...], ...} of the last nightly run.
+local_results='{}'
+for sha in $(gh api "repos/$GITHUB_REPOSITORY/commits?sha=develop&per_page=30" \
+      --jq '.[].sha'); do
+   found=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status?per_page=100" \
+      --jq '[.statuses[]
+         | select(.context | test("^local / [^/]+ / .+ \\((Intel|ARM)\\)$"))
+         | (.context | split(" / ")) as $c
+         | {wf: $c[1], name: ($c[2:] | join(" / ")), conclusion: .state}]
+         | group_by(.wf)
+         | map({(.[0].wf): map({name, conclusion})}) | add // {}')
+   if [ "$found" != "{}" ]; then
+      local_results=$found
+      break
+   fi
+done
+
 for entry in "${workflows[@]}"; do
    wf=${entry%%:*}
    prefix=${entry#*:}
    run=$(gh run list -R "$GITHUB_REPOSITORY" -w "$wf" -b develop -L 20 \
-      --json databaseId,status,event,headSha \
+      --json databaseId,status,event \
       --jq "[.[] | select(.event != \"pull_request\")
          | select(.databaseId == $GITHUB_RUN_ID or .status == \"completed\")][0]
-         | select(.) | \"\(.databaseId) \(.headSha)\"")
+         | select(.) | .databaseId")
    if [ -z "$run" ]; then
       echo "No develop run of $wf yet"
       continue
    fi
-   read -r id sha <<< "$run"
-   local_results=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status?per_page=100" \
-      --jq '[.statuses[] | {(.context): .state}] | add // {}')
-   gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --paginate \
-      --jq '.jobs[] | {name, conclusion, steps: (.steps | length)}' \
-      | jq -c --argjson local "$local_results" --arg wf "$wf" --arg prefix "$prefix" '
-         $local["local / \($wf) / \(.name)"] as $result
-         | .name = "\($prefix) \(.name)"
-         | if .conclusion == "cancelled" and .steps == 0
-              and ($result == "success" or $result == "failure")
-           then .conclusion = $result | .name += " (local)" else . end
-         | {name, conclusion}' > "$wf.jsonl"
+   gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --paginate \
+      --jq '.jobs[] | {name, conclusion}' > "$wf.jobs"
+   jq -c --arg wf "$wf" '.[$wf] // [] | .[]' <<< "$local_results" >> "$wf.jobs"
+   jq -c --arg prefix "$prefix" '.name = "\($prefix) \(.name)"' "$wf.jobs" \
+      > "$wf.jsonl"
    cat "$wf.jsonl" >> jobs.jsonl
 done
 

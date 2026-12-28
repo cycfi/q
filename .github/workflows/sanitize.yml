@@ -5,14 +5,14 @@
 ###############################################################################
 # Runs Q's tests, QIO's and QPlug's included, under the sanitizers:
 # AddressSanitizer with UndefinedBehaviorSanitizer (MSVC has no UBSan, so
-# Windows runs ASan alone), and ThreadSanitizer on macOS and Linux. QPlug
-# builds on each platform's own drawing backend. The plugin validators are
-# left out: they are other programs, not built with the sanitizers, and
-# cannot load a plugin that is. TSan also leaves out QIO's device tests,
-# whose reports are inside libremidi and RtAudio, on the system's MIDI and
-# audio threads. Builds are RelWithDebInfo. The jobs are long, so this runs
-# weekly, started on develop from outside GitHub, by hand, and when this file
-# changes.
+# Windows runs ASan alone), and ThreadSanitizer on Linux. QPlug builds on
+# each platform's own drawing backend. The plugin validators are left out:
+# they are other programs, not built with the sanitizers, and cannot load a
+# plugin that is. TSan also leaves out QIO's device tests, whose reports are
+# inside libremidi and RtAudio, on the system's MIDI and audio threads.
+# Builds are RelWithDebInfo. The jobs are long, so this runs weekly, started
+# on develop from outside GitHub, by hand, and when this file changes. The
+# macOS jobs run nightly on a Mac (.github/scripts/local_macos.py).
 
 name: Sanitize
 
@@ -39,24 +39,17 @@ jobs:
   sanitize:
     name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
-    # ASan on an Intel Mac takes over an hour and a half.
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         config:
-        - name: "ASan macOS"
-          os: macos-15-intel
-          sanitizer: address
         - name: "ASan Windows"
           os: windows-latest
           sanitizer: address
         - name: "ASan Linux"
           os: ubuntu-latest
           sanitizer: address
-        - name: "TSan macOS"
-          os: macos-15-intel
-          sanitizer: thread
         - name: "TSan Linux"
           os: ubuntu-latest
           sanitizer: thread
@@ -66,13 +59,6 @@ jobs:
       uses: actions/checkout@v5
       with:
         submodules: recursive
-
-    - name: Install dependencies (macOS)
-      if: runner.os == 'macOS'
-      env:
-        # Homebrew has no Intel packages, so an upgrade compiles from source.
-        HOMEBREW_NO_INSTALL_UPGRADE: 1
-      run: brew install pkg-config ninja
 
     - name: Install dependencies (Windows)
       if: runner.os == 'Windows'
@@ -99,21 +85,13 @@ jobs:
           libwebp-dev libx11-dev libxcursor-dev libxrandr-dev \
           libasound2-dev pkg-config xvfb ninja-build
 
-    - name: Sanitizer flags (macOS, Linux)
+    - name: Sanitizer flags (Linux)
       if: runner.os != 'Windows'
       run: |
         if [ "${{ matrix.config.sanitizer }}" = "address" ]; then
           # vptr checks need RTTI, which the prebuilt Skia is built without.
           san="address,undefined"
           extra="-fno-sanitize=vptr -fno-sanitize-recover=undefined"
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            # CoreMIDI packs its packets unaligned on Intel, by design.
-            ignore="$RUNNER_TEMP/sanitize_ignore.txt"
-            printf '%s\n' '[alignment]' \
-              'src:*/libremidi/backends/coremidi/*' \
-              'src:*/CoreMIDI.framework/*' > "$ignore"
-            extra="$extra -fsanitize-ignorelist=$ignore"
-          fi
           echo "EXCLUDE=$EXCLUDE_ASAN" >> $GITHUB_ENV
         else
           san="thread"
@@ -124,7 +102,7 @@ jobs:
         for v in CFLAGS CXXFLAGS OBJCXXFLAGS; do echo "$v=$flags" >> $GITHUB_ENV; done
         echo "LDFLAGS=-fsanitize=$san" >> $GITHUB_ENV
 
-    - name: Build and test (macOS, Linux)
+    - name: Build and test (Linux)
       if: runner.os != 'Windows'
       env:
         ASAN_OPTIONS: detect_leaks=0

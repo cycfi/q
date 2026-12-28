@@ -45,6 +45,10 @@ jobs:
         # windows-latest = Visual Studio 2026, the toolchain the guide documents.
         os: [ubuntu-latest, macos-15-intel, windows-latest]
         submodules: ['recursive', 'false']
+        exclude:
+        # A Mac runs these nightly for develop (local_macos.py). A pull
+        # request's stay here.
+        - os: ${{ github.event_name == 'pull_request' && 'none' || 'macos-15-intel' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5

@@ -41,18 +41,16 @@ env:
 
 jobs:
   build:
-    name: ${{ matrix.config.name }}
-    runs-on: ${{ matrix.config.os }}
+    name: ${{ matrix.name }}
+    runs-on: ${{ startsWith(matrix.name, 'macOS') && 'macos-15-intel' || startsWith(matrix.name, 'Windows') && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        config:
-        - name: "macOS Quartz2D"
-          os: macos-15-intel
-        - name: "Windows Direct2D MSVC"
-          os: windows-latest
-        - name: "Linux Cairo X11 GCC"
-          os: ubuntu-latest
+        name: ["macOS Quartz2D", "Windows Direct2D MSVC", "Linux Cairo X11 GCC"]
+        exclude:
+        # A Mac runs these nightly for develop (local_macos.py). A pull
+        # request's stay here.
+        - name: ${{ github.event_name == 'pull_request' && 'none' || 'macOS Quartz2D' }}
 
     steps:
     - name: Checkout
@@ -183,18 +181,16 @@ jobs:
   # Q_ROOT pointing back at this checkout, the way the Gain tutorial tells a
   # reader to start a plugin of their own.
   outside:
-    name: ${{ matrix.config.name }} (outside Q)
-    runs-on: ${{ matrix.config.os }}
+    name: ${{ matrix.name }} (outside Q)
+    runs-on: ${{ startsWith(matrix.name, 'macOS') && 'macos-15-intel' || startsWith(matrix.name, 'Windows') && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        config:
-        - name: "macOS Quartz2D"
-          os: macos-15-intel
-        - name: "Windows Direct2D MSVC"
-          os: windows-latest
-        - name: "Linux Cairo X11 GCC"
-          os: ubuntu-latest
+        name: ["macOS Quartz2D", "Windows Direct2D MSVC", "Linux Cairo X11 GCC"]
+        exclude:
+        # A Mac runs these nightly for develop (local_macos.py). A pull
+        # request's stay here.
+        - name: ${{ github.event_name == 'pull_request' && 'none' || 'macOS Quartz2D' }}
 
     steps:
     - name: Checkout
