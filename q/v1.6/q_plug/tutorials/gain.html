@@ -1802,9 +1802,8 @@ in <a href="../architecture.html" class="xref page">Architecture</a>.</p>
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-cmake hljs" data-lang="cmake">cmake_minimum_required(VERSION 3.22)
 
-# Before project(): Artist needs std::filesystem, from macOS 10.15, and its
-# prebuilt bundles target 11.0.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version") <i class="conum" data-value="1"></i><b>(1)</b>
+# Before project(). 12.0 is the oldest version Xcode 27 builds for.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version") <i class="conum" data-value="1"></i><b>(1)</b>
 
 project(q_plug_gain LANGUAGES C CXX) <i class="conum" data-value="2"></i><b>(2)</b>
 
@@ -1879,8 +1878,7 @@ q_plug_add_validation_tests(gain "QPlug Gain" aufx QGan QPlg) <i class="conum" d
 <tr>
 <td><i class="conum" data-value="1"></i><b>1</b></td>
 <td>The macOS deployment target comes before <code>project()</code>, where CMake
-reads it. Artist, the graphics library Elements draws with, sets its
-floor.</td>
+reads it. macOS 12 is the oldest version Xcode 27 builds for.</td>
 </tr>
 <tr>
 <td><i class="conum" data-value="2"></i><b>2</b></td>

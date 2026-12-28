@@ -948,7 +948,7 @@ cd q</code></pre>
 <h2 id="_building_on_macos"><a class="anchor" href="#_building_on_macos"></a>Building on macOS</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>macOS 11 or later, and the platform exercised most. Plugins are built as
+<p>macOS 12 or later, and the platform exercised most. Plugins are built as
 CLAP, VST3 and AudioUnit v2.</p>
 </div>
 <div class="sect2">
@@ -977,9 +977,8 @@ time, and configure stops with a message if it is missing.</p>
 <div class="paragraph">
 <p>The GUI draws through Artist&#8217;s Quartz2D backend, which is part of the
 system. There is no graphics toolchain to install: no Skia, no Cairo, and
-no fontconfig or freetype. The deployment target is macOS 11, the floor
-Artist&#8217;s own prebuilt bundles target, because Artist uses
-<code>std::filesystem</code>.</p>
+no fontconfig or freetype. The deployment target is macOS 12, the oldest
+version Xcode 27 builds for.</p>
 </div>
 </div>
 <div class="sect2">
