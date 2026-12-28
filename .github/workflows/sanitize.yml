@@ -106,6 +106,14 @@ jobs:
           # vptr checks need RTTI, which the prebuilt Skia is built without.
           san="address,undefined"
           extra="-fno-sanitize=vptr -fno-sanitize-recover=undefined"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            # CoreMIDI packs its packets unaligned on Intel, by design.
+            ignore="$RUNNER_TEMP/sanitize_ignore.txt"
+            printf '%s\n' '[alignment]' \
+              'src:*/libremidi/backends/coremidi/*' \
+              'src:*/CoreMIDI.framework/*' > "$ignore"
+            extra="$extra -fsanitize-ignorelist=$ignore"
+          fi
           echo "EXCLUDE=$EXCLUDE_ASAN" >> $GITHUB_ENV
         else
           san="thread"
