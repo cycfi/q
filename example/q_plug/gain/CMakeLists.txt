@@ -6,9 +6,8 @@
 
 cmake_minimum_required(VERSION 3.22)
 
-# Before project(): Artist needs std::filesystem, from macOS 10.15, and its
-# prebuilt bundles target 11.0.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+# Before project(). 12.0 is the oldest version Xcode 27 builds for.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 
 project(q_plug_gain LANGUAGES C CXX)
 

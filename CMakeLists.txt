@@ -8,10 +8,9 @@ cmake_minimum_required(VERSION 3.22)
 option(Q_BUILD_PLUG "build Q plugin library (fetches its dependencies)" OFF)
 
 # q_plug's macOS deployment target, which must be set before project().
-# Artist uses std::filesystem, unavailable in Apple's libc++ before 10.15;
-# 11.0 is the floor Artist's own prebuilt bundles target.
+# 12.0 is the oldest version Xcode 27 builds for.
 if (Q_BUILD_PLUG AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
-   set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0"
+   set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0"
       CACHE STRING "Minimum macOS version")
 endif()
 

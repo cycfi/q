@@ -63,7 +63,7 @@ The commands on this page run from there.
 
 == Building on macOS
 
-macOS 11 or later, and the platform exercised most. Plugins are built as
+macOS 12 or later, and the platform exercised most. Plugins are built as
 CLAP, VST3 and AudioUnit v2.
 
 === Prerequisites
@@ -80,9 +80,8 @@ time, and configure stops with a message if it is missing.
 
 The GUI draws through Artist's Quartz2D backend, which is part of the
 system. There is no graphics toolchain to install: no Skia, no Cairo, and
-no fontconfig or freetype. The deployment target is macOS 11, the floor
-Artist's own prebuilt bundles target, because Artist uses
-`std::filesystem`.
+no fontconfig or freetype. The deployment target is macOS 12, the oldest
+version Xcode 27 builds for.
 
 === Build and Test
 

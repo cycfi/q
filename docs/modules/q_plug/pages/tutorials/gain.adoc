@@ -644,9 +644,8 @@ in {architecture}.
 ----
 cmake_minimum_required(VERSION 3.22)
 
-# Before project(): Artist needs std::filesystem, from macOS 10.15, and its
-# prebuilt bundles target 11.0.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version") # <1>
+# Before project(). 12.0 is the oldest version Xcode 27 builds for.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version") # <1>
 
 project(q_plug_gain LANGUAGES C CXX) # <2>
 
@@ -716,8 +715,7 @@ q_plug_add_resources(q_plug-gain # <17>
 q_plug_add_validation_tests(gain "QPlug Gain" aufx QGan QPlg) # <18>
 ----
 <1> The macOS deployment target comes before `project()`, where CMake
-reads it. Artist, the graphics library Elements draws with, sets its
-floor.
+reads it. macOS 12 is the oldest version Xcode 27 builds for.
 <2> The file opens as a project of its own, which is what lets the folder
 build outside Q.
 <3> Inside Q's build, `q_plug` already exists and this block is skipped.
