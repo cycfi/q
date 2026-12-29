@@ -14,6 +14,7 @@
 #   local_macos.py --dry-run     # list the jobs still to run
 #   local_macos.py --no-report   # run them, and publish nothing
 #   local_macos.py --arch ARM --only build.yml
+#   local_macos.py --skip sanitize.yml     # every night but Monday's
 #
 # Only commits already on origin's develop are built, never a pull request's:
 # those keep their macOS jobs on GitHub. The jobs mirror the workflows' own
@@ -239,6 +240,7 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--no-report', action='store_true')
     ap.add_argument('--only', default='', help='jobs whose name contains')
+    ap.add_argument('--skip', help='all but the jobs whose name contains')
     ap.add_argument('--arch', choices=ARCHS, help='Intel or ARM alone')
     ap.add_argument('--logs', type=Path, help='keep each job\'s log here')
     ap.add_argument('--cmake', default='cmake')
@@ -264,9 +266,10 @@ def main():
     sha = git('rev-parse', 'origin/develop')
     archs = [args.arch] if args.arch else list(ARCHS)
     items = [i for i in remaining_jobs(sha, archs)
-             if args.only in i['context']]
+             if args.only in i['context']
+             and not (args.skip and args.skip in i['context'])]
     if not items:
-        print(f'Nothing to run: {sha[:8]} has every result')
+        print(f'Nothing to run: {sha[:8]} has every result asked for')
         return
     if args.dry_run:
         for i in items:
