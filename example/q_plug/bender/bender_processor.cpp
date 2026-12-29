@@ -4,6 +4,7 @@
    Distributed under the MIT License [ https://opensource.org/licenses/MIT ]
 =============================================================================*/
 #include "bender_processor.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -20,10 +21,17 @@ bender_processor::bender_processor(bender_controller& ctl)
  : _ctl(ctl)
 {}
 
+// Mono on a mono track, stereo on a stereo one.
+bool bender_processor::accepts(channel_config config) const
+{
+   return config == channel_config{1, 1} || config == channel_config{2, 2};
+}
+
 void bender_processor::activate()
 {
    auto const sps = float(this->sps());
-   _shift.emplace(sps);
+   for (auto& ch : _channels)
+      ch.shift.emplace(sps);
    _smooth.cutoff(smoothing, sps);
    _scope_period = std::size_t(bender_controller::scope_period * sps);
    _ctl.worker.start(sps);
@@ -36,9 +44,12 @@ void bender_processor::deactivate()
 
 void bender_processor::reset()
 {
-   if (_shift)
-      _shift->reset();
-   _correct.reset();
+   for (auto& ch : _channels)
+   {
+      if (ch.shift)
+         ch.shift->reset();
+      ch.correct.reset();
+   }
    _smooth = 0.0f;
    _scope_count = 0;
 }
@@ -68,17 +79,44 @@ void bender_processor::formants()
    if (table != _table)
    {
       _table = table;
-      _correct.table(table);
+      for (auto& ch : _channels)
+         ch.correct.table(table);
    }
 
    auto const amount = _ctl.amount();
    if (amount != _amount)
    {
       _amount = amount;
-      _correct.amount(amount);
+      for (auto& ch : _channels)
+         ch.correct.amount(amount);
    }
 
    _ctl.worker.freeze(_ctl.frozen());
+}
+
+// The worker learns from one channel: of a stereo input, the average.
+void bender_processor::learn(in_channels const& in)
+{
+   auto const frames = in.frames.size();
+   if (frames == 0)
+      return;
+
+   auto const left = in[0].begin();
+   if (in.size() == 1)
+   {
+      _ctl.worker.feed({&left[0], frames});
+      return;
+   }
+
+   auto const right = in[1].begin();
+   std::array<float, 64> mix;
+   for (std::size_t f = 0; f < frames; f += mix.size())
+   {
+      auto const n = std::min(frames - f, mix.size());
+      for (std::size_t i = 0; i != n; ++i)
+         mix[i] = 0.5f * (left[f + i] + right[f + i]);
+      _ctl.worker.feed({mix.data(), n});
+   }
 }
 
 // One value per scope period. With the ring full, the editor is away or
@@ -102,18 +140,21 @@ void bender_processor::process(
 
    auto const range = _ctl.range();
    auto const target = range.semitones(midi::pitch_bend{0, 0, bend()});
-   auto const frames = in.frames.size();
-   auto i = in[0].begin();
-   auto o = out[0].begin();
+   auto const count = std::min({in.size(), out.size(), _channels.size()});
+   if (count == 0)
+      return;
 
-   if (frames != 0)
-      _ctl.worker.feed({&i[0], frames});
-
-   for (std::size_t f = 0; f != frames; ++f)
+   learn(in);
+   for (std::size_t f = 0; f != in.frames.size(); ++f)
    {
       auto const semitones = _smooth(target);
       auto const ratio = std::exp2(semitones / 12.0f);
-      o[f] = _correct((*_shift)(i[f], ratio), ratio);
+      for (std::size_t c = 0; c != count; ++c)
+      {
+         auto& ch = _channels[c];
+         out[c].begin()[f] =
+            ch.correct((*ch.shift)(in[c].begin()[f], ratio), ratio);
+      }
       to_scope(semitones);
    }
 }
