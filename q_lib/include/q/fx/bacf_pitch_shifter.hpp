@@ -695,7 +695,6 @@ namespace cycfi::q
       float aa = 0;
       for (auto s : now)
          aa += s * s;
-      auto const root = std::sqrt(aa);
 
       auto best = bar;
       auto at = 0.0f;
@@ -711,12 +710,16 @@ namespace cycfi::q
          }
 
          // Of two alike, the longer: fewer splices. A jump mismatches by
-         // its roughness at least, which rules most out at half the work.
+         // its roughness at least, sqrt(1 - ab / sqrt(aa * bb)) weighted,
+         // which rules most out at half the work. Squared, to take no roots.
          auto const bias = 0.2f * float(_lag_max) / float(l);
-         auto const rough =
-            std::max(1.0f - ab / (root * std::sqrt(bb)), 0.0f);
-         if (bias + roughness * std::sqrt(rough) > 1.001f * best)
+         auto const room = (1.001f * best - bias) / roughness;
+         auto const least = 1.0f - room * room;
+         if (room < 0 || (least > 0
+            && (ab <= 0 || ab * ab < (least * aa) * (least * bb))))
+         {
             continue;
+         }
 
          auto const m = bias + mismatch(
             now, then, aa, bb, float(_step), float(l), ratio, quietest);
@@ -795,27 +798,23 @@ namespace cycfi::q
       auto const lo = std::size_t(to) - 4;
       auto* a = _scratch.data();
       auto* b = a + n;
-      float aa = 0, bb = 0;
+      float bb = 0;
       for (std::size_t i = 0; i != n; ++i)
-      {
          a[i] = _tap[f0 + i];
-         aa += a[i] * a[i];
-      }
       for (std::size_t i = 0; i != n + 8; ++i)
          b[i] = _tap[lo + i];
       for (std::size_t i = 0; i != n; ++i)
          bb += b[i] * b[i];
 
-      // Each candidate's energy slides along from the one before. The roots
-      // are taken apart: near silence, aa * bb underflows to 0.
-      auto const root = std::sqrt(aa);
+      // Each candidate's energy slides along from the one before. The
+      // read's own is left out: it scales all the scores alike.
       float score[9];
       for (std::size_t k = 0; k != 9; ++k)
       {
          float ab = 0;
          for (std::size_t i = 0; i != n; ++i)
             ab += a[i] * b[k + i];
-         score[k] = (aa > 0 && bb > 0) ? ab / (root * std::sqrt(bb)) : 0.0f;
+         score[k] = bb > 0 ? ab / std::sqrt(bb) : 0.0f;
          if (k != 8)
             bb += b[k + n] * b[k + n] - b[k] * b[k];
       }
