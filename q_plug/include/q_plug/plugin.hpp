@@ -7,6 +7,7 @@
 #define Q_PLUG_PLUGIN_HPP_SEPTEMBER_6_2026
 
 #include <cmath>
+#include <optional>
 #include <q_plug/base_plugin.hpp>
 #include <q_plug/processor.hpp>
 #include <q_plug/controller.hpp>
@@ -54,6 +55,8 @@ namespace cycfi::q_plug
                                , std::size_t time) override;
 
       channel_config          channels() const override;
+      bool                    accepts(channel_config config) const override;
+      void                    channels(channel_config config) override;
 
       parameter_list          parameters() const override;
       double                  get_parameter(int id) const override;
@@ -90,6 +93,7 @@ namespace cycfi::q_plug
       controller_ptr          _controller;
       processor_ptr           _processor;
       presenter_ptr           _presenter;
+      std::optional<channel_config> _channels;  // once the host asks for one
       std::uint32_t           _changes = 0;     // the count last seen
       std::int64_t            _called_for = -1; // the due time asked for
    };
@@ -188,7 +192,17 @@ namespace cycfi::q_plug
 
    inline channel_config plugin::channels() const
    {
-      return _processor->channels();
+      return _channels ? *_channels : _processor->channels();
+   }
+
+   inline bool plugin::accepts(channel_config config) const
+   {
+      return _processor->accepts(config);
+   }
+
+   inline void plugin::channels(channel_config config)
+   {
+      _channels = config;
    }
 
    inline plugin::parameter_list plugin::parameters() const

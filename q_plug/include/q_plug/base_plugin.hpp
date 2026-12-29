@@ -44,13 +44,15 @@ namespace cycfi::q_plug
 
    ////////////////////////////////////////////////////////////////////////////
    // The channel layout a plugin runs in: N inputs to M outputs on its one
-   // main port each way. One layout per plugin; a plugin that wants
-   // another is another plugin.
+   // main port each way. A plugin starts in one, and may accept others the
+   // host asks for, such as mono for a mono track.
    ////////////////////////////////////////////////////////////////////////////
    struct channel_config
    {
       std::uint32_t           inputs;
       std::uint32_t           outputs;
+
+      bool                    operator==(channel_config const&) const = default;
    };
 
    ////////////////////////////////////////////////////////////////////////////
@@ -99,7 +101,11 @@ namespace cycfi::q_plug
       virtual void            midi(q::midi_2_0::packet const& p
                                , std::size_t time) = 0;
 
+      // The layout in use, whether the plugin can run in another, and the
+      // change to it, made only to one it accepts, while it is deactivated.
       virtual channel_config  channels() const = 0;
+      virtual bool            accepts(channel_config config) const = 0;
+      virtual void            channels(channel_config config) = 0;
 
       // Parameters. The plugin side addresses them by index in this list;
       // the host sees parameter ids, translated by the adapter.
