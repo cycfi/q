@@ -3,6 +3,10 @@
 High-level, user-facing changes only. For the day-to-day detail, see
 `docs/dev_log.md` (internal, not part of this file).
 
+## v1.7.0 (in development, on `develop`)
+
+Nothing yet.
+
 ## v1.6.0 (2026-12-29)
 
 APIs marked *(unstable)* are new in this release and may change in any
