@@ -24,8 +24,14 @@ namespace cycfi::q_plug
 
       using channel_config = cycfi::q_plug::channel_config;
 
-      // The channel layout: stereo in, stereo out unless overridden.
+      // The channel layout to start in: stereo in, stereo out unless
+      // overridden.
       virtual channel_config  channels() const { return {2, 2}; }
+
+      // Whether the processor can run in a layout the host asks for. Only
+      // the one above, unless overridden; an override accepts that one too.
+      // process is handed the channels of the layout in use.
+      virtual bool            accepts(channel_config config) const;
 
       // The stream the host gave us, both set before activate is called:
       // the sample rate, and the largest block process will be handed, for
@@ -69,6 +75,14 @@ namespace cycfi::q_plug
    };
 
    using processor_ptr = std::unique_ptr<processor>;
+
+   ////////////////////////////////////////////////////////////////////////////
+   // Inline implementation
+   ////////////////////////////////////////////////////////////////////////////
+   inline bool processor::accepts(channel_config config) const
+   {
+      return config == channels();
+   }
 }
 
 #endif

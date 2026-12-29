@@ -19,6 +19,8 @@
 #include <cmath>
 #include <numeric>
 #include <mutex>
+#include <optional>
+#include <span>
 #include <vector>
 
 // The one translation unit that knows CLAP. It implements base_plugin's
@@ -118,6 +120,18 @@ namespace cycfi::q_plug
       static void             port_info(channel_config config, bool is_input
                                , clap_audio_port_info_t* info);
 
+      // clap.configurable-audio-ports
+      using port_request = clap_audio_port_configuration_request_t;
+      static std::optional<channel_config>
+                              requested(clap_plugin_t const* p
+                               , std::span<port_request const> requests);
+      static bool             can_apply_config(clap_plugin_t const* p
+                               , port_request const* requests
+                               , uint32_t count);
+      static bool             apply_config(clap_plugin_t const* p
+                               , port_request const* requests
+                               , uint32_t count);
+
       // clap.params. Hosts speak parameter ids; the plugin's list is
       // indexed. find() maps an id to its index, or -1.
       static int              find(base_plugin& p, clap_id id);
@@ -189,6 +203,8 @@ namespace cycfi::q_plug
                                , clap_posix_fd_flags_t flags);
 
       static clap_plugin_audio_ports_t const   s_audio_ports;
+      static clap_plugin_configurable_audio_ports_t const
+                                               s_configurable_ports;
       static clap_plugin_note_ports_t const     s_note_ports;
       static clap_plugin_params_t const        s_params;
       static clap_plugin_state_t const         s_state;
@@ -490,6 +506,11 @@ namespace cycfi::q_plug
    {
       if (!std::strcmp(id, CLAP_EXT_AUDIO_PORTS))
          return &s_audio_ports;
+      if (!std::strcmp(id, CLAP_EXT_CONFIGURABLE_AUDIO_PORTS)
+         || !std::strcmp(id, CLAP_EXT_CONFIGURABLE_AUDIO_PORTS_COMPAT))
+      {
+         return &s_configurable_ports;
+      }
       if (!std::strcmp(id, CLAP_EXT_NOTE_PORTS) && self(p).has_midi_input())
          return &s_note_ports;
       if (!std::strcmp(id, CLAP_EXT_PARAMS))
@@ -565,6 +586,56 @@ namespace cycfi::q_plug
    {
       ports_count,
       ports_get
+   };
+
+   ////////////////////////////////////////////////////////////////////////////
+   // Impl: clap.configurable-audio-ports
+   ////////////////////////////////////////////////////////////////////////////
+   // The layout the host asks for: the one in use, with the channels of each
+   // port it names. None, if there is no such port, or its type is one we
+   // do not declare for that many channels.
+   std::optional<channel_config> base_plugin_impl::requested(
+      clap_plugin_t const* p, std::span<port_request const> requests)
+   {
+      auto config = self(p).channels();
+      for (auto const& r : requests)
+      {
+         auto& channels = r.is_input ? config.inputs : config.outputs;
+         if (r.port_index != 0 || channels == 0 || r.channel_count == 0)
+            return {};
+         if (r.port_type)
+         {
+            auto const* type = port_type(r.channel_count);
+            if (!type || std::strcmp(r.port_type, type))
+               return {};
+         }
+         channels = r.channel_count;
+      }
+      return config;
+   }
+
+   bool base_plugin_impl::can_apply_config(clap_plugin_t const* p
+    , port_request const* requests, uint32_t count)
+   {
+      auto const config = requested(p, {requests, count});
+      return config && self(p).accepts(*config);
+   }
+
+   bool base_plugin_impl::apply_config(clap_plugin_t const* p
+    , port_request const* requests, uint32_t count)
+   {
+      auto const config = requested(p, {requests, count});
+      if (!config || !self(p).accepts(*config))
+         return false;
+      self(p).channels(*config);
+      return true;
+   }
+
+   clap_plugin_configurable_audio_ports_t const
+   base_plugin_impl::s_configurable_ports =
+   {
+      can_apply_config,
+      apply_config
    };
 
    ////////////////////////////////////////////////////////////////////////////
