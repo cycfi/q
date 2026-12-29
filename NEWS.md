@@ -3,6 +3,14 @@
 High-level, user-facing changes only. For the day-to-day detail, see
 `docs/dev_log.md` (internal, not part of this file).
 
+## v1.6.1 (2026-12-30)
+
+**BACF Pitch Shifter: silence or a crash after a bend in near-silence.**
+Bending while the input was almost silent, but not zero, could divide zero
+by zero. The output then stayed silent until a reset, or the program
+crashed. Nuendo and Cubase send such a signal between notes, so Q Bender
+could go silent there.
+
 ## v1.6.0 (2026-12-29)
 
 APIs marked *(unstable)* are new in this release and may change in any
