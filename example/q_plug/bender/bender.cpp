@@ -33,6 +33,7 @@ namespace cycfi::q_plug
       {
          "audio-effect",
          "pitch-shifter",
+         "stereo",
          "mono",
          nullptr
       };

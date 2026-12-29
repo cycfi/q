@@ -11,10 +11,14 @@
 
 namespace
 {
-   // The plugin as an effect: one channel in, one out.
+   using port_request = clap_audio_port_configuration_request_t;
+
+   // The plugin as an effect, on a mono track or a stereo one. The left
+   // channel plays a sine at the frequency given, the right at `_interval`
+   // times it.
    struct effect
    {
-      effect()
+      effect(std::uint32_t channels = 1)
       {
          REQUIRE(q_plug_entry_init(""));
          auto factory = static_cast<clap_plugin_factory_t const*>(
@@ -26,17 +30,21 @@ namespace
          _plugin = factory->create_plugin(factory, &_host, desc->id);
          REQUIRE(_plugin != nullptr);
          REQUIRE(_plugin->init(_plugin));
+         REQUIRE(ask(channels, channels));
          REQUIRE(_plugin->activate(_plugin, sps, 1, block));
          REQUIRE(_plugin->start_processing(_plugin));
 
-         _in_buf.resize(block);
-         _out_buf.resize(block);
-         _in_ch[0] = _in_buf.data();
-         _out_ch[0] = _out_buf.data();
+         for (int ch = 0; ch != 2; ++ch)
+         {
+            _in_buf[ch].resize(block);
+            _out_buf[ch].resize(block);
+            _in_ch[ch] = _in_buf[ch].data();
+            _out_ch[ch] = _out_buf[ch].data();
+         }
          _in.data32 = _in_ch;
-         _in.channel_count = 1;
+         _in.channel_count = channels;
          _out.data32 = _out_ch;
-         _out.channel_count = 1;
+         _out.channel_count = channels;
       }
 
       ~effect()
@@ -47,17 +55,42 @@ namespace
          q_plug_entry_deinit();
       }
 
-      // One block of the sine at f, through the plugin. Appends the input
-      // and the output to x and y.
+      // Ask for a layout, as a host does for the track it is on.
+      bool ask(std::uint32_t inputs, std::uint32_t outputs)
+      {
+         auto const* ports =
+            static_cast<clap_plugin_configurable_audio_ports_t const*>(
+               _plugin->get_extension(
+                  _plugin, CLAP_EXT_CONFIGURABLE_AUDIO_PORTS));
+         REQUIRE(ports != nullptr);
+         port_request const requests[] =
+         {
+            {true, 0, inputs, nullptr, nullptr},
+            {false, 0, outputs, nullptr, nullptr}
+         };
+         auto const can =
+            ports->can_apply_configuration(_plugin, requests, 2);
+         auto const did = ports->apply_configuration(_plugin, requests, 2);
+         CHECK(can == did);
+         return did;
+      }
+
+      // One block, through the plugin. Appends the left input and output to
+      // x and y, and the right ones to _right_x and _right_y.
       void run(float f, clap_input_events_t const* ev
        , std::vector<float>& x, std::vector<float>& y)
       {
-         for (auto& s : _in_buf)
+         constexpr auto turn = 2 * std::numbers::pi_v<float>;
+         for (int ch = 0; ch != 2; ++ch)
          {
-            s = 0.5f * std::sin(_phase);
-            _phase += 2 * std::numbers::pi_v<float> * f / sps;
-            if (_phase > 2 * std::numbers::pi_v<float>)
-               _phase -= 2 * std::numbers::pi_v<float>;
+            auto& phase = _phase[ch];
+            for (auto& s : _in_buf[ch])
+            {
+               s = 0.5f * std::sin(phase);
+               phase += turn * (ch == 0 ? f : f * _interval) / sps;
+               if (phase > turn)
+                  phase -= turn;
+            }
          }
 
          clap_process_t proc{};
@@ -72,18 +105,26 @@ namespace
          REQUIRE(_plugin->process(_plugin, &proc) != CLAP_PROCESS_ERROR);
          _steady += block;
 
-         x.insert(x.end(), _in_buf.begin(), _in_buf.end());
-         y.insert(y.end(), _out_buf.begin(), _out_buf.end());
+         auto append = [](auto& to, auto const& from)
+         {
+            to.insert(to.end(), from.begin(), from.end());
+         };
+         append(x, _in_buf[0]);
+         append(y, _out_buf[0]);
+         append(_right_x, _in_buf[1]);
+         append(_right_y, _out_buf[1]);
       }
 
       clap_host_t             _host{};
       clap_plugin_t const*    _plugin = nullptr;
-      std::vector<float>      _in_buf, _out_buf;
-      float*                  _in_ch[1] = {};
-      float*                  _out_ch[1] = {};
+      std::vector<float>      _in_buf[2], _out_buf[2];
+      std::vector<float>      _right_x, _right_y;
+      float*                  _in_ch[2] = {};
+      float*                  _out_ch[2] = {};
       clap_audio_buffer_t     _in{}, _out{};
       std::int64_t            _steady = 0;
-      float                   _phase = 0;
+      float                   _phase[2] = {};
+      float                   _interval = 1.5f;
    };
 
    // The frequency of the last `n` samples of y, from its upward zero
@@ -179,4 +220,72 @@ TEST_CASE("With the wheel at rest, the host's bend plays")
    for (int i = 0; i != 80; ++i)
       fx.run(220.0f, nullptr, x, y);
    CHECK(frequency(y, sps / 2) == Approx(110.0f).epsilon(0.01));
+}
+
+TEST_CASE("It runs in mono or in stereo, and in no other layout")
+{
+   effect fx{2};
+   auto const* ports = static_cast<clap_plugin_audio_ports_t const*>(
+      fx._plugin->get_extension(fx._plugin, CLAP_EXT_AUDIO_PORTS));
+   auto channels = [&](bool is_input)
+   {
+      clap_audio_port_info_t info{};
+      REQUIRE(ports->get(fx._plugin, 0, is_input, &info));
+      return info.channel_count;
+   };
+
+   fx._plugin->stop_processing(fx._plugin);
+   fx._plugin->deactivate(fx._plugin);
+   CHECK(channels(true) == 2);
+   CHECK(channels(false) == 2);
+
+   CHECK(fx.ask(1, 1));
+   CHECK(channels(true) == 1);
+   CHECK(channels(false) == 1);
+
+   // Refused, and the layout stays
+   CHECK(!fx.ask(1, 2));
+   CHECK(!fx.ask(2, 1));
+   CHECK(!fx.ask(6, 6));
+   CHECK(channels(true) == 1);
+   CHECK(channels(false) == 1);
+
+   CHECK(fx.ask(2, 2));
+   REQUIRE(fx._plugin->activate(fx._plugin, sps, 1, block));
+   REQUIRE(fx._plugin->start_processing(fx._plugin));
+}
+
+TEST_CASE("In stereo at rest, each channel passes through bit for bit")
+{
+   effect fx{2};
+   std::vector<float> x, y;
+   for (int i = 0; i != 40; ++i)
+      fx.run(220.0f, nullptr, x, y);
+   CHECK(x == y);
+   CHECK(fx._right_x == fx._right_y);
+}
+
+TEST_CASE("In stereo, both channels bend")
+{
+   effect fx{2};
+   std::vector<float> x, y;
+   auto top = bend(16383);
+   fx.run(220.0f, &top._in, x, y);
+   for (int i = 0; i != 80; ++i)
+      fx.run(220.0f, nullptr, x, y);
+   CHECK(frequency(y, sps / 2) == Approx(440.0f).epsilon(0.01));
+   CHECK(frequency(fx._right_y, sps / 2) == Approx(660.0f).epsilon(0.01));
+}
+
+TEST_CASE("The same sound on both channels stays the same on both")
+{
+   effect fx{2};
+   fx._interval = 1.0f;
+   std::vector<float> x, y;
+   auto bottom = bend(0);
+   fx.run(220.0f, &bottom._in, x, y);
+   for (int i = 0; i != 80; ++i)
+      fx.run(220.0f, nullptr, x, y);
+   CHECK(frequency(y, sps / 2) == Approx(110.0f).epsilon(0.01));
+   CHECK(y == fx._right_y);
 }
