@@ -1,74 +1,90 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="981" height="94" role="img" aria-label="Q build">
+<svg xmlns="http://www.w3.org/2000/svg" width="1041" height="113" role="img" aria-label="Q build">
 <title>Q build</title>
-<rect width="981" height="94" rx="3" fill="#444"/>
+<rect width="1041" height="113" rx="3" fill="#444"/>
 <g fill="#fff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" text-anchor="middle">
-<rect x="0" y="0.0" width="180.0" height="18.0" fill="#555"/>
-<rect x="180.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="174.0" y="12.333333333333334" font-size="10.0" text-anchor="end">Q Ubuntu Latest GCC</text>
-<text x="198.0" y="12.333333333333334" font-size="10.0">pass</text>
-<rect x="0" y="19.0" width="180.0" height="18.0" fill="#555"/>
-<rect x="180.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="174.0" y="31.333333333333332" font-size="10.0" text-anchor="end">Q Windows Latest MSVC</text>
-<text x="198.0" y="31.333333333333332" font-size="10.0">pass</text>
-<rect x="0" y="38.0" width="180.0" height="18.0" fill="#555"/>
-<rect x="180.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="174.0" y="50.333333333333336" font-size="10.0" text-anchor="end">Q macOS Latest Clang (ARM)</text>
-<text x="198.0" y="50.333333333333336" font-size="10.0">pass</text>
-<rect x="0" y="57.0" width="180.0" height="18.0" fill="#555"/>
-<rect x="180.0" y="57.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="174.0" y="69.33333333333333" font-size="10.0" text-anchor="end">Q macOS Latest Clang (Intel)</text>
-<text x="198.0" y="69.33333333333333" font-size="10.0">pass</text>
-<rect x="0" y="76.0" width="180.0" height="18.0" fill="#555"/>
-<rect x="180.0" y="76.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="174.0" y="88.33333333333333" font-size="10.0" text-anchor="end">QPlug Linux Cairo X11 GCC</text>
-<text x="198.0" y="88.33333333333333" font-size="10.0">pass</text>
-<rect x="217.0" y="0.0" width="246.0" height="18.0" fill="#555"/>
-<rect x="463.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="457.0" y="12.333333333333334" font-size="10.0" text-anchor="end">QPlug Linux Cairo X11 GCC (outside Q)</text>
-<text x="481.0" y="12.333333333333334" font-size="10.0">pass</text>
-<rect x="217.0" y="19.0" width="246.0" height="18.0" fill="#555"/>
-<rect x="463.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="457.0" y="31.333333333333332" font-size="10.0" text-anchor="end">QPlug Linux Skia</text>
-<text x="481.0" y="31.333333333333332" font-size="10.0">pass</text>
-<rect x="217.0" y="38.0" width="246.0" height="18.0" fill="#555"/>
-<rect x="463.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="457.0" y="50.333333333333336" font-size="10.0" text-anchor="end">QPlug Windows Cairo</text>
-<text x="481.0" y="50.333333333333336" font-size="10.0">pass</text>
-<rect x="217.0" y="57.0" width="246.0" height="18.0" fill="#555"/>
-<rect x="463.0" y="57.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="457.0" y="69.33333333333333" font-size="10.0" text-anchor="end">QPlug Windows Direct2D MSVC</text>
-<text x="481.0" y="69.33333333333333" font-size="10.0">pass</text>
-<rect x="217.0" y="76.0" width="246.0" height="18.0" fill="#555"/>
-<rect x="463.0" y="76.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="457.0" y="88.33333333333333" font-size="10.0" text-anchor="end">QPlug Windows Direct2D MSVC (outside Q)</text>
-<text x="481.0" y="88.33333333333333" font-size="10.0">pass</text>
-<rect x="500.0" y="0.0" width="252.0" height="18.0" fill="#555"/>
-<rect x="752.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="746.0" y="12.333333333333334" font-size="10.0" text-anchor="end">QPlug Windows Skia</text>
-<text x="770.0" y="12.333333333333334" font-size="10.0">pass</text>
-<rect x="500.0" y="19.0" width="252.0" height="18.0" fill="#555"/>
-<rect x="752.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="746.0" y="31.333333333333332" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (ARM)</text>
-<text x="770.0" y="31.333333333333332" font-size="10.0">pass</text>
-<rect x="500.0" y="38.0" width="252.0" height="18.0" fill="#555"/>
-<rect x="752.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="746.0" y="50.333333333333336" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (Intel)</text>
-<text x="770.0" y="50.333333333333336" font-size="10.0">pass</text>
-<rect x="500.0" y="57.0" width="252.0" height="18.0" fill="#555"/>
-<rect x="752.0" y="57.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="746.0" y="69.33333333333333" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (outside Q) (ARM)</text>
-<text x="770.0" y="69.33333333333333" font-size="10.0">pass</text>
-<rect x="500.0" y="76.0" width="252.0" height="18.0" fill="#555"/>
-<rect x="752.0" y="76.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="746.0" y="88.33333333333333" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (outside Q) (Intel)</text>
-<text x="770.0" y="88.33333333333333" font-size="10.0">pass</text>
-<rect x="789.0" y="0.0" width="156.0" height="18.0" fill="#555"/>
-<rect x="945.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="939.0" y="12.333333333333334" font-size="10.0" text-anchor="end">QPlug macOS Skia (ARM)</text>
-<text x="963.0" y="12.333333333333334" font-size="10.0">pass</text>
-<rect x="789.0" y="19.0" width="156.0" height="18.0" fill="#555"/>
-<rect x="945.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
-<text x="939.0" y="31.333333333333332" font-size="10.0" text-anchor="end">QPlug macOS Skia (Intel)</text>
-<text x="963.0" y="31.333333333333332" font-size="10.0">pass</text>
+<rect x="0" y="0.0" width="234.0" height="18.0" fill="#555"/>
+<rect x="234.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="228.0" y="12.333333333333334" font-size="10.0" text-anchor="end">Q Ubuntu Latest GCC</text>
+<text x="252.0" y="12.333333333333334" font-size="10.0">pass</text>
+<rect x="0" y="19.0" width="234.0" height="18.0" fill="#555"/>
+<rect x="234.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="228.0" y="31.333333333333332" font-size="10.0" text-anchor="end">Q Windows Latest MSVC</text>
+<text x="252.0" y="31.333333333333332" font-size="10.0">pass</text>
+<rect x="0" y="38.0" width="234.0" height="18.0" fill="#555"/>
+<rect x="234.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="228.0" y="50.333333333333336" font-size="10.0" text-anchor="end">Q macOS Latest Clang (ARM)</text>
+<text x="252.0" y="50.333333333333336" font-size="10.0">pass</text>
+<rect x="0" y="57.0" width="234.0" height="18.0" fill="#555"/>
+<rect x="234.0" y="57.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="228.0" y="69.33333333333333" font-size="10.0" text-anchor="end">Q macOS Latest Clang (Intel)</text>
+<text x="252.0" y="69.33333333333333" font-size="10.0">pass</text>
+<rect x="0" y="76.0" width="234.0" height="18.0" fill="#555"/>
+<rect x="234.0" y="76.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="228.0" y="88.33333333333333" font-size="10.0" text-anchor="end">QPlug Linux Cairo X11 GCC</text>
+<text x="252.0" y="88.33333333333333" font-size="10.0">pass</text>
+<rect x="0" y="95.0" width="234.0" height="18.0" fill="#555"/>
+<rect x="234.0" y="95.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="228.0" y="107.33333333333333" font-size="10.0" text-anchor="end">QPlug Linux Cairo X11 GCC (outside Q)</text>
+<text x="252.0" y="107.33333333333333" font-size="10.0">pass</text>
+<rect x="271.0" y="0.0" width="246.0" height="18.0" fill="#555"/>
+<rect x="517.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="511.0" y="12.333333333333334" font-size="10.0" text-anchor="end">QPlug Linux Skia</text>
+<text x="535.0" y="12.333333333333334" font-size="10.0">pass</text>
+<rect x="271.0" y="19.0" width="246.0" height="18.0" fill="#555"/>
+<rect x="517.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="511.0" y="31.333333333333332" font-size="10.0" text-anchor="end">QPlug Windows Cairo</text>
+<text x="535.0" y="31.333333333333332" font-size="10.0">pass</text>
+<rect x="271.0" y="38.0" width="246.0" height="18.0" fill="#555"/>
+<rect x="517.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="511.0" y="50.333333333333336" font-size="10.0" text-anchor="end">QPlug Windows Direct2D MSVC</text>
+<text x="535.0" y="50.333333333333336" font-size="10.0">pass</text>
+<rect x="271.0" y="57.0" width="246.0" height="18.0" fill="#555"/>
+<rect x="517.0" y="57.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="511.0" y="69.33333333333333" font-size="10.0" text-anchor="end">QPlug Windows Direct2D MSVC (outside Q)</text>
+<text x="535.0" y="69.33333333333333" font-size="10.0">pass</text>
+<rect x="271.0" y="76.0" width="246.0" height="18.0" fill="#555"/>
+<rect x="517.0" y="76.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="511.0" y="88.33333333333333" font-size="10.0" text-anchor="end">QPlug Windows Skia</text>
+<text x="535.0" y="88.33333333333333" font-size="10.0">pass</text>
+<rect x="271.0" y="95.0" width="246.0" height="18.0" fill="#555"/>
+<rect x="517.0" y="95.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="511.0" y="107.33333333333333" font-size="10.0" text-anchor="end">QPlug macOS Cairo (ARM)</text>
+<text x="535.0" y="107.33333333333333" font-size="10.0">pass</text>
+<rect x="554.0" y="0.0" width="252.0" height="18.0" fill="#555"/>
+<rect x="806.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="800.0" y="12.333333333333334" font-size="10.0" text-anchor="end">QPlug macOS Cairo (Intel)</text>
+<text x="824.0" y="12.333333333333334" font-size="10.0">pass</text>
+<rect x="554.0" y="19.0" width="252.0" height="18.0" fill="#555"/>
+<rect x="806.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="800.0" y="31.333333333333332" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (ARM)</text>
+<text x="824.0" y="31.333333333333332" font-size="10.0">pass</text>
+<rect x="554.0" y="38.0" width="252.0" height="18.0" fill="#555"/>
+<rect x="806.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="800.0" y="50.333333333333336" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (Intel)</text>
+<text x="824.0" y="50.333333333333336" font-size="10.0">pass</text>
+<rect x="554.0" y="57.0" width="252.0" height="18.0" fill="#555"/>
+<rect x="806.0" y="57.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="800.0" y="69.33333333333333" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (outside Q) (ARM)</text>
+<text x="824.0" y="69.33333333333333" font-size="10.0">pass</text>
+<rect x="554.0" y="76.0" width="252.0" height="18.0" fill="#555"/>
+<rect x="806.0" y="76.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="800.0" y="88.33333333333333" font-size="10.0" text-anchor="end">QPlug macOS Quartz2D (outside Q) (Intel)</text>
+<text x="824.0" y="88.33333333333333" font-size="10.0">pass</text>
+<rect x="554.0" y="95.0" width="252.0" height="18.0" fill="#555"/>
+<rect x="806.0" y="95.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="800.0" y="107.33333333333333" font-size="10.0" text-anchor="end">QPlug macOS Skia (ARM)</text>
+<text x="824.0" y="107.33333333333333" font-size="10.0">pass</text>
+<rect x="843.0" y="0.0" width="162.0" height="18.0" fill="#555"/>
+<rect x="1005.0" y="0.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="999.0" y="12.333333333333334" font-size="10.0" text-anchor="end">QPlug macOS Skia (Intel)</text>
+<text x="1023.0" y="12.333333333333334" font-size="10.0">pass</text>
+<rect x="843.0" y="19.0" width="162.0" height="18.0" fill="#555"/>
+<rect x="1005.0" y="19.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="999.0" y="31.333333333333332" font-size="10.0" text-anchor="end">QPlug macOS Xcode (ARM)</text>
+<text x="1023.0" y="31.333333333333332" font-size="10.0">pass</text>
+<rect x="843.0" y="38.0" width="162.0" height="18.0" fill="#555"/>
+<rect x="1005.0" y="38.0" width="36.0" height="18.0" fill="#4c1"/>
+<text x="999.0" y="50.333333333333336" font-size="10.0" text-anchor="end">QPlug macOS Xcode (Intel)</text>
+<text x="1023.0" y="50.333333333333336" font-size="10.0">pass</text>
 </g>
 </svg>
