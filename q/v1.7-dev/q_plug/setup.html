@@ -1211,8 +1211,9 @@ cartridges, with Q&#8217;s FM engine inside and an editor for every parameter.</
 </dl>
 </div>
 <div class="paragraph">
-<p>A plugin declares one channel layout, and another layout is
-another plugin. Both effects are mono, so a host offers them on mono
+<p>A plugin declares the channel layout it starts in, and can accept others
+the host asks for: see <a href="reference/processor.html#_channel_layout" class="xref page">Channel
+Layout</a>. <code>gain</code> and <code>delay</code> accept only mono, so a host offers them on mono
 tracks; on a stereo track, a host such as Logic runs a mono plugin as dual
 mono, one instance per channel. The synths have no audio input and two
 outputs, and their feature list includes <code>instrument</code>, which is what keeps a
