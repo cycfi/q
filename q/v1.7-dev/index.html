@@ -844,8 +844,117 @@
 </aside>
 <article class="doc">
 <h1 class="page">Q Audio DSP Library</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p><strong>Q is a C&#43;&#43;20 library for audio DSP: pitch detection, pitch shifting, synthesis, filters, dynamics and MIDI 2.0.</strong> Write your DSP once and run it on a desktop or on a microcontroller. Add QPlug, and it becomes a CLAP, VST3 and AudioUnit plugin with a GUI.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong><a href="installation.html" class="xref page">Set Up</a></strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Build Q with its tests and examples, on macOS, Windows, Linux or a <a href="microcontrollers.html" class="xref page">microcontroller</a>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong><a href="tutorials.html" class="xref page">Learn by Example</a></strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">21 tutorials, easiest first: from a sine wave to polyphonic synths, and from a gain plugin to a DX7.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong><a href="reference.html" class="xref page">Look It Up</a></strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The reference for Q, QIO and QPlug. New to Q? Read the <a href="fundamentals.html" class="xref page">Fundamentals</a> first.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong><a href="q_plug/index.html" class="xref page">Build a Plugin</a></strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">QPlug: the DSP, the parameters and the GUI as three plain classes.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
 <div class="sect1">
-<h2 id="_introduction"><a class="anchor" href="#_introduction"></a>Introduction</h2>
+<h2 id="_new_in_v1_6"><a class="anchor" href="#_new_in_v1_6"></a>New in v1.6</h2>
+<div class="sectionbody">
+<div class="videoblock">
+<div class="content">
+<video src="https://media.cycfi.com/q/bacf-pitch-shifter/q_bender_e_chord.mp4" width="684" poster="https://media.cycfi.com/q/bacf-pitch-shifter/q_bender_e_chord-poster.jpg" controls>
+Your browser does not support the video tag.
+</video>
+</div>
+</div>
+<div class="paragraph">
+<p><strong>Q Bender</strong> on an open E chord: dive an octave, spring back, pull up an octave, then release into vibrato. Get the beta for <a href="https://media.cycfi.com/q/q-bender/Q-Bender-1.0.0-beta-macOS.zip">macOS</a> or <a href="https://media.cycfi.com/q/q-bender/Q-Bender-1.0.0-beta-Windows.zip">Windows</a>, or read <a href="https://github.com/cycfi/q/tree/master/example/q_plug/bender">the source</a>.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong><a href="reference/pitch_shifting.html" class="xref page">Pitch Shifting</a> for single notes and chords.</strong> The <a href="reference/pitch_shifting/bacf_pitch_shifter.html" class="xref page">BACF Pitch Shifter</a> bends by a ratio that may change every sample. At rest, it adds no latency.</p>
+</li>
+<li>
+<p><strong><a href="reference/pitch_shifting/formant_preservation.html" class="xref page">Formant Preservation</a>.</strong> It learns your instrument&#8217;s formants as you play, and keeps them in place as the pitch moves.</p>
+</li>
+<li>
+<p><strong><a href="reference/spectral.html" class="xref page">Spectral Tools</a>.</strong> Learn a sound&#8217;s spectrum, give one sound the spectral envelope of another, and convolve with no latency.</p>
+</li>
+<li>
+<p><strong><a href="reference/spectral/fft.html" class="xref page">Faster FFTs</a>.</strong> Float transforms run on PFFFT, about 4x faster than Q&#8217;s own.</p>
+</li>
+<li>
+<p><strong>Two new plugin tutorials:</strong> the <a href="q_plug/tutorials/sampler.html" class="xref page">Sampler</a> and the <a href="q_plug/tutorials/looper.html" class="xref page">Looper</a>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The <a href="https://github.com/cycfi/q/blob/master/NEWS.md">release notes</a> have the rest, including what to change in code written for v1.5.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_a_taste_of_q"><a class="anchor" href="#_a_taste_of_q"></a>A Taste of Q</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>An octaver. It plays the input together with the same sound an octave down, on chords too:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">#include &lt;q/support/literals.hpp&gt;
+#include &lt;q/fx/bacf_pitch_shifter.hpp&gt;
+#include &lt;q/fx/biquad.hpp&gt;
+
+namespace q = cycfi::q;
+using namespace q::literals;
+
+class octaver
+{
+public:
+
+   octaver(float sps)
+    : _shift{sps}
+    , _lp{800_Hz, sps}
+   {}
+
+   float operator()(float s)
+   {
+      return 0.5f * (s + _lp(_shift(s, 0.5f)));
+   }
+
+private:
+
+   q::bacf_pitch_shifter   _shift;
+   q::lowpass              _lp;
+};</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>This is how Q works: the building blocks are function objects, most of them taking a sample and returning one, and you compose them into bigger ones. Units are types, so <code>800_Hz</code> cannot be mistaken for <code>800_ms</code>. <a href="fundamentals.html" class="xref page">Fundamentals</a> explains both.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_about_q"><a class="anchor" href="#_about_q"></a>About Q</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p><span class="image left"><img src="_images/q.svg" alt="Q" width="120"></span>is a cross-platform C++ library for Audio Digital Signal Processing. Aptly named after the "Q factor", a dimensionless parameter that describes the quality of a resonant circuit, the Q DSP Library is designed to be simple and elegant, as the simplicity of its name suggests, and efficient enough to run
@@ -885,7 +994,7 @@ programming techniques, especially function composition using fine-grained and r
 <p><a href="#_dependencies">Header-Only DSP Core, Third-Party Code Optional</a></p>
 </li>
 <li>
-<p><a href="https://github.com/cycfi/q/blob/develop/LICENSE">MIT License</a></p>
+<p><a href="https://github.com/cycfi/q/blob/master/LICENSE">MIT License</a></p>
 </li>
 </ul>
 </div>
@@ -930,6 +1039,9 @@ programming techniques, especially function composition using fine-grained and r
 <p><a href="reference/pitch.html#_overview" class="xref page">BACF Pitch Detection: Sub-Cent Accuracy</a></p>
 </li>
 <li>
+<p><a href="reference/pitch_shifting.html#_overview" class="xref page">BACF Pitch Shifting with Formant Preservation</a></p>
+</li>
+<li>
 <p><a href="reference/misc/signal_conditioner.html#_overview" class="xref page">Signal Conditioning for Real Instruments</a></p>
 </li>
 <li>
@@ -946,6 +1058,9 @@ programming techniques, especially function composition using fine-grained and r
 </li>
 <li>
 <p><a href="reference/synth/grain.html#_overview" class="xref page">Granular Synthesis</a></p>
+</li>
+<li>
+<p><a href="reference/spectral.html#_overview" class="xref page">Spectral Tools: FFT, Spectral Learner, LPC, EQ Matching, Convolution</a></p>
 </li>
 <li>
 <p><a href="reference/misc/delay.html#_overview" class="xref page">Delay Lines and Fractional Ring Buffers with Interpolation</a></p>
@@ -989,7 +1104,7 @@ programming techniques, especially function composition using fine-grained and r
 <div class="ulist">
 <ul>
 <li>
-<p><a href="tutorials.html#_overview" class="xref page">19 Step-by-Step Tutorials: From a Sine Wave to a DX7 Synth</a></p>
+<p><a href="tutorials.html#_overview" class="xref page">21 Step-by-Step Tutorials: From a Sine Wave to a DX7 Synth</a></p>
 </li>
 </ul>
 </div>
@@ -1073,33 +1188,6 @@ json</a> for state and presets. Fetched only when QPlug is built.</p>
 <p>The compiler, CMake and the few system packages each platform needs are in
 <a href="setup.html#_dependencies" class="xref page">Q Setup and Installation</a> and
 <a href="q_plug/setup.html#_dependencies" class="xref page">QPlug Setup and Installation</a>.</p>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_where_to_start"><a class="anchor" href="#_where_to_start"></a>Where to Start</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>The navigation follows the path through Q:</p>
-</div>
-<div class="olist arabic">
-<ol class="arabic">
-<li>
-<p><strong>Set up.</strong> <a href="setup.html" class="xref page">Q Setup and Installation</a> builds Q and QIO
-with their tests and examples; <a href="q_plug/setup.html" class="xref page">QPlug Setup and
-Installation</a> adds what plugins need.</p>
-</li>
-<li>
-<p><strong>Learn by example.</strong> The <a href="tutorials/index.html" class="xref page">Q Tutorials</a> go from a
-sine oscillator to polyphonic synths, easiest first; the
-<a href="q_plug/tutorials/index.html" class="xref page">QPlug Tutorials</a> build a plugin.</p>
-</li>
-<li>
-<p><strong>Look things up.</strong> The <a href="reference/q_lib.html" class="xref page">Q Reference</a>, which
-opens with <a href="fundamentals.html" class="xref page">Fundamentals</a>, the <a href="reference/q_io.html" class="xref page">QIO Reference</a>
-and the <a href="q_plug/index.html" class="xref page">QPlug Reference</a>.</p>
-</li>
-</ol>
 </div>
 </div>
 </div>
