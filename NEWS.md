@@ -3,7 +3,7 @@
 High-level, user-facing changes only. For the day-to-day detail, see
 `docs/dev_log.md` (internal, not part of this file).
 
-## v1.6.0 (beta 3, on `develop`)
+## v1.6.0 (2026-12-29)
 
 APIs marked *(unstable)* are new in this release and may change in any
 release until they mature.
@@ -61,6 +61,8 @@ Code written for v1.5 may need these changes.
 - **QPlug**: a direct subclass of `base_plugin` must implement
   `view_aspect_ratio()`. The zoom range is 0.75 to 1.5 (it was 0.5 to 2).
 - **CMake 3.22** is the minimum throughout (it was 3.16).
+- **QPlug needs macOS 12** or later (it was 11), the oldest version that
+  Xcode 27 builds for.
 
 ### New
 

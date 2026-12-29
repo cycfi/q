@@ -11,6 +11,26 @@ commits; the feature branches they first cited were squash-merged and no
 longer resolve. The full text before the trim: `git show
 308ddccb:docs/dev_log.md`.
 
+## 2026-12-29
+
+**TL;DR** v1.6.0 is released, without the beta 3 tag. The macOS CI moved
+from GitHub to a Mac, nightly, and QPlug's minimum macOS is now 12.
+
+`47b2b5b9`: GitHub is short of macOS runners and kept cancelling Q's jobs.
+`local_macos.py` now runs all 11 of them on a Mac, as Intel (under Rosetta)
+and ARM builds of develop's tip, and leaves each result on the commit as a
+status, which the badge and the build grid read. GitHub's macOS jobs run
+only for pull requests. The first full night passed 22 of 22 in just under
+4 hours. `abc3a7bf` adds `--skip`, so Sanitize runs on Mondays only.
+
+`a571230c`: Xcode 27.3 refuses a deployment target below 12.0 with the
+Xcode generator, so QPlug and its examples move from 11.0 to 12.0.
+
+`6520f5e8`: CoreMIDI packs its packets unaligned on Intel by design, so
+Sanitize skips the alignment check in that code.
+
+`b6c650b5`: Q Bender is version 1.0.0.
+
 ## 2026-12-24
 
 **TL;DR** Bent up, `bacf_pitch_shifter` plays each pick once, keeps a
