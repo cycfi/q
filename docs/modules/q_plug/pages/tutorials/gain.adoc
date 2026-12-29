@@ -290,8 +290,9 @@ xref:ROOT:reference/support/multi_buffer.adoc[`multi_buffer`] a Q program
 works with.
 <3> One input and one output. Without this override a processor is
 stereo in and out.
-A plugin has one channel layout, so this is a mono plugin, and a host
-offers it on mono tracks.
+A processor runs only in the layout it declares, unless it
+xref:reference/processor.adoc#_channel_layout[accepts others], so this is a
+mono plugin, and a host offers it on mono tracks.
 <4> `activate`, `reset` and `process` are the processor's life cycle,
 defined in the source file below.
 <5> The processor keeps the controller, which is where the volume is read.

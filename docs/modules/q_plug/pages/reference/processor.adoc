@@ -207,6 +207,8 @@ struct channel_config
 {
    std::uint32_t           inputs;
    std::uint32_t           outputs;
+
+   bool                    operator==(channel_config const&) const = default;
 };
 
 class processor : public q::audio_stream_base
@@ -216,6 +218,7 @@ public:
    using channel_config = cycfi::q_plug::channel_config;
 
    virtual channel_config  channels() const;
+   virtual bool            accepts(channel_config config) const;
 
    std::uint32_t           sps() const;
    std::uint32_t           max_frames() const;
@@ -248,8 +251,12 @@ given below.
     Process one run of frames from the host's block, reading `in` and
     writing `out`. Called on the audio thread.
 `channel_config channels() const override;` ::
-    The number of input and output channels. Stereo in and stereo out
-    unless overridden. Example: `{0, 2}` for an instrument.
+    The number of input and output channels to start with. Stereo in and
+    stereo out unless overridden. Example: `{0, 2}` for an instrument.
+`bool accepts(channel_config config) const override;` ::
+    Whether the processor can run in `config`, a layout the host asks for.
+    Only the one `channels` returns, unless overridden. An override accepts
+    that one too. See <<_channel_layout>>.
 `void activate() override;` ::
     Called on the main thread when the host activates the plugin. Build
     and size whatever depends on `sps()` and `max_frames()` here.
@@ -283,16 +290,40 @@ leaves `in` unread. See the {audio_stream_client_interface} of
 
 === Channel Layout
 
-A plugin has one channel layout, on one main port each way. QPlug declares
-a port of one channel to the host as mono and a port of two as stereo; a
-port of more than two has no spatial layout. A side with no channels has
-no port at all. An instrument has no audio input:
+A plugin has one main port each way, and `channels` gives the number of
+channels on each. QPlug declares a port of one channel to the host as mono
+and a port of two as stereo; a port of more than two has no spatial layout.
+A side with no channels has no port at all. An instrument has no audio
+input:
 
 [source,c++]
 ----
    // An instrument: no audio in, stereo out.
    channel_config       channels() const override { return {0, 2}; }
 ----
+
+The host can ask for another layout, such as mono for a mono track. A
+processor that can run in more than one overrides `accepts`. This one
+starts in stereo, and runs in mono too:
+
+[source,c++]
+----
+   channel_config       channels() const override { return {2, 2}; }
+
+   bool                 accepts(channel_config config) const override
+   {
+      return config == channel_config{1, 1}
+         || config == channel_config{2, 2};
+   }
+----
+
+`process` is given the channels of the layout in use, so `in.size()` and
+`out.size()` tell which one it is. The host changes the layout only while
+the plugin is deactivated, and it stays put until the next activation.
+
+A processor that filters or delays the sound needs that state once for
+each channel. The `bender` example keeps a pitch shifter and a formant
+corrector per channel, and shares the bend between them.
 
 === Life Cycle
 
@@ -436,7 +467,7 @@ accessible member functions, member variables, and types of its base class.
 === Notation
 
 `proc`               :: Object of a type derived from `processor`.
-`c`                  :: Object of type `channel_config`.
+`c`, `d`             :: Objects of type `channel_config`.
 
 === Type Definitions
 
@@ -457,6 +488,7 @@ accessible member functions, member variables, and types of its base class.
 
 | `c.inputs`           | Get the number of input channels.      | `std::uint32_t`
 | `c.outputs`          | Get the number of output channels.     | `std::uint32_t`
+| `c == d`             | Compare two layouts.                   | `bool`
 |===
 
 === Accessors
