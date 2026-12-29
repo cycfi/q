@@ -31,6 +31,10 @@ Sanitize skips the alignment check in that code.
 
 `b6c650b5`: Q Bender is version 1.0.0.
 
+The README and the docs landing page now open with what v1.6 does, Q Bender
+first. Both were written after the release, on the same day, and the
+`v1.6.0` tag moved to include them: no code changed.
+
 ## 2026-12-24
 
 **TL;DR** Bent up, `bacf_pitch_shifter` plays each pick once, keeps a

@@ -1,29 +1,65 @@
 # ![Q-Logo](docs/modules/ROOT/images/q-logo-small.png) Audio DSP Library
 
-[![CMake Build Matrix](https://cycfi.github.io/q/status/build_badge.svg)](https://github.com/cycfi/q/actions/workflows/build.yml)
+[![Build](https://cycfi.github.io/q/status/build_badge.svg)](https://github.com/cycfi/q/actions/workflows/build.yml)
 
-[![Build, by platform and backend](https://cycfi.github.io/q/status/build.svg)](https://github.com/cycfi/q/actions)
+**Q is a C++20 library for audio DSP: pitch detection, pitch shifting, synthesis, filters, dynamics and MIDI 2.0.** Write your DSP once and run it on a desktop or on a microcontroller. Add QPlug, and it becomes a CLAP, VST3 and AudioUnit plugin with a GUI.
 
-## Introduction
+**[Documentation](https://cycfi.github.io/q/q/v1.6/index.html)** · **[Tutorials](https://cycfi.github.io/q/q/v1.6/tutorials.html)** · **[Release Notes](NEWS.md)** · **[Discord](https://discord.gg/4MymV4EaY5)**
 
-<img src="docs/modules/ROOT/images/q.svg" alt="Q" width="120" align="left">is a cross-platform C++ library for Audio Digital Signal Processing. Aptly named after the "Q factor", a dimensionless parameter that describes the quality of a resonant circuit, the Q DSP Library is designed to be simple and elegant, as the simplicity of its name suggests, and efficient enough to run
-on small microcontrollers.
+[![Q Bender, a pitch bend plugin built with Q](docs/modules/ROOT/images/q-bender.jpg)](https://media.cycfi.com/q/bacf-pitch-shifter/q_bender_e_chord.mp4)
 
-Q leverages the power of modern C++ and efficient use of functional
-programming techniques, especially function composition using fine-grained and reusable function objects (both stateless and stateful), to simplify complex DSP programming tasks without sacrificing readability.
+***Q Bender**, new in v1.6. Dive an octave on a full E chord, spring back, pull up an octave: [watch and listen](https://media.cycfi.com/q/bacf-pitch-shifter/q_bender_e_chord.mp4). Get the beta for [macOS](https://media.cycfi.com/q/q-bender/Q-Bender-1.0.0-beta-macOS.zip) or [Windows](https://media.cycfi.com/q/q-bender/Q-Bender-1.0.0-beta-Windows.zip), or read [the source](example/q_plug/bender).*
 
-Q is the host of some experimental Music related DSP facilities [the author](#jdeguzman) has accumulated over the years as part of research and development, and will continue to evolve to accommodate more facilities necessary for the fulfillment of various Music related projects.
+## New in v1.6
 
-The library is Open Source and released under the very liberal
-[MIT License](https://opensource.org/licenses/MIT).
+* **[Pitch shifting](https://cycfi.github.io/q/q/v1.6/reference/pitch_shifting/bacf_pitch_shifter.html) for single notes and chords.** The BACF Pitch Shifter bends by a ratio that may change every sample. At rest, it adds no latency.
+* **[Formant preservation](https://cycfi.github.io/q/q/v1.6/reference/pitch_shifting/formant_preservation.html).** It learns your instrument's formants as you play, and keeps them in place as the pitch moves.
+* **[Spectral tools](https://cycfi.github.io/q/q/v1.6/reference/spectral.html).** Learn a sound's spectrum, give one sound the spectral envelope of another, and convolve with no latency.
+* **[Faster FFTs](https://cycfi.github.io/q/q/v1.6/reference/spectral/fft.html).** Float transforms run on PFFFT, about 4x faster than Q's own.
+* **Two new plugin tutorials:** the [Sampler](https://cycfi.github.io/q/q/v1.6/q_plug/tutorials/sampler.html) and the [Looper](https://cycfi.github.io/q/q/v1.6/q_plug/tutorials/looper.html).
 
-> **Status:** `master` tracks the latest stable release (currently v1.6.0). The next release, **v1.7**, is developed on `develop`, where the docs stay in sync as changes land. See [NEWS.md](NEWS.md) for what is new in each release.
->
-> **QPlug users: update to v1.5.4 or later.** Earlier v1.5 releases fail when two different QPlug plugins are open in one host: on Windows, a "Could not register class" error and a crash on exit; on Linux, a crash on exit. See [NEWS.md](NEWS.md).
+The [release notes](NEWS.md) have the rest, including what to change in code written for v1.5.
 
-![Dexter, an FM synthesizer built with QPlug](docs/modules/q_plug/images/q_plug/dexter-standalone.png)
+## A Taste of Q
 
-*[Dexter](https://cycfi.github.io/q/q/v1.6/q_plug/tutorials/dexter.html), a high-fidelity Yamaha DX7 emulation, built with [QPlug](https://cycfi.github.io/q/q/v1.6/q_plug/index.html): a library for building audio plugins using the Cycfi [Elements](https://github.com/cycfi/elements) GUI library. QPlug is an optional library in the Q ecosystem.*
+An octaver. It plays the input together with the same sound an octave down, on chords too:
+
+```c++
+#include <q/support/literals.hpp>
+#include <q/fx/bacf_pitch_shifter.hpp>
+#include <q/fx/biquad.hpp>
+
+namespace q = cycfi::q;
+using namespace q::literals;
+
+class octaver
+{
+public:
+
+   octaver(float sps)
+    : _shift{sps}
+    , _lp{800_Hz, sps}
+   {}
+
+   float operator()(float s)
+   {
+      return 0.5f * (s + _lp(_shift(s, 0.5f)));
+   }
+
+private:
+
+   q::bacf_pitch_shifter   _shift;
+   q::lowpass              _lp;
+};
+```
+
+This is how Q works: the building blocks are function objects, most of them taking a sample and returning one, and you compose them into bigger ones. Units are types, so `800_Hz` cannot be mistaken for `800_ms`.
+
+## Built with Q
+
+[![Dexter, an FM synthesizer built with QPlug](docs/modules/q_plug/images/q_plug/dexter-standalone.png)](https://cycfi.github.io/q/q/v1.6/q_plug/tutorials/dexter.html)
+
+*[Dexter](https://cycfi.github.io/q/q/v1.6/q_plug/tutorials/dexter.html), a high-fidelity DX7 emulation that loads the original patches. Like Q Bender, it comes with Q, with full source code, and is built with [QPlug](https://cycfi.github.io/q/q/v1.6/q_plug/index.html) and the Cycfi [Elements](https://github.com/cycfi/elements) GUI library.*
 
 ## Highlights
 
@@ -32,7 +68,7 @@ The library is Open Source and released under the very liberal
 * [Type-Safe Units: 440_Hz, 10_ms, -6_dB](https://cycfi.github.io/q/q/v1.6/reference/units.html#_overview)
 * [C++20 Concepts and Composable Function Objects](https://cycfi.github.io/q/q/v1.6/fundamentals.html#_function_objects)
 * [Highly Reusable, Modular Building Blocks](https://cycfi.github.io/q/q/v1.6/reference/q_lib.html#_contents)
-* [Header-Only DSP Core, Third-Party Code Optional](#dependencies)
+* [Header-Only DSP Core, Third-Party Code Optional](https://cycfi.github.io/q/q/v1.6/index.html#_dependencies)
 * [MIT License](LICENSE)
 
 **Desktop to Microcontroller**
@@ -50,12 +86,14 @@ The library is Open Source and released under the very liberal
 **Signal Processing**
 
 * [BACF Pitch Detection: Sub-Cent Accuracy](https://cycfi.github.io/q/q/v1.6/reference/pitch.html#_overview)
+* [BACF Pitch Shifting with Formant Preservation](https://cycfi.github.io/q/q/v1.6/reference/pitch_shifting.html#_overview)
 * [Signal Conditioning for Real Instruments](https://cycfi.github.io/q/q/v1.6/reference/misc/signal_conditioner.html#_overview)
 * [Biquad Filters](https://cycfi.github.io/q/q/v1.6/reference/biquad.html#_overview)
 * [Resonant Filters: State Variable, Moog and OTA Ladders](https://cycfi.github.io/q/q/v1.6/reference/resonant.html#_overview)
 * [Virtual Analog Synthesis](https://cycfi.github.io/q/q/v1.6/reference/synth/va.html#_overview)
 * [FM Synthesis: High-Fidelity DX7 Emulation](https://cycfi.github.io/q/q/v1.6/reference/synth/fm.html#_a_clean_room_dx7)
 * [Granular Synthesis](https://cycfi.github.io/q/q/v1.6/reference/synth/grain.html#_overview)
+* [Spectral Tools: FFT, Spectral Learner, LPC, EQ Matching, Convolution](https://cycfi.github.io/q/q/v1.6/reference/spectral.html#_overview)
 * [Delay Lines and Fractional Ring Buffers with Interpolation](https://cycfi.github.io/q/q/v1.6/reference/misc/delay.html#_overview)
 * [Envelope Followers: Peak, RMS, True RMS](https://cycfi.github.io/q/q/v1.6/reference/envelope.html)
 * [Dynamics: Compressor, Expander, AGC](https://cycfi.github.io/q/q/v1.6/reference/dynamic.html#_overview)
@@ -71,7 +109,21 @@ The library is Open Source and released under the very liberal
 
 **Learning**
 
-* [19 Step-by-Step Tutorials: From a Sine Wave to a DX7 Synth](https://cycfi.github.io/q/q/v1.6/tutorials.html#_overview)
+* [21 Step-by-Step Tutorials: From a Sine Wave to a DX7 Synth](https://cycfi.github.io/q/q/v1.6/tutorials.html#_overview)
+
+## Getting Started
+
+You need a C++20 compiler and CMake. Clone Q, build an example, and hear a sine wave:
+
+```
+git clone --recurse-submodules https://github.com/cycfi/q.git
+cd q
+cmake -B build
+cmake --build build --target example_sin_osc
+./build/example/sin_osc/example_sin_osc
+```
+
+[Setup and Installation](https://cycfi.github.io/q/q/v1.6/installation.html) covers each platform and [QPlug](https://cycfi.github.io/q/q/v1.6/q_plug/setup.html). The [tutorials](https://cycfi.github.io/q/q/v1.6/tutorials.html) take it from there.
 
 ## Layers
 
@@ -87,12 +139,11 @@ Q comes in three layers. The core stands on its own; the other two are optional 
 
 **QPlug (`q_plug`):** A framework for building audio plugins: write the DSP, the parameters and an Elements GUI as three plain classes, and get CLAP, VST3 and AudioUnit plugins and a standalone app. It is off by default. See the [QPlug Reference](https://cycfi.github.io/q/q/v1.6/q_plug/index.html).
 
-## Documentation
+## Status
 
-**[Q Audio DSP Library](https://cycfi.github.io/q/q/v1.6/index.html)**<br>
-&nbsp;&nbsp;&nbsp;&nbsp;[Setup and Installation](https://cycfi.github.io/q/q/v1.6/installation.html)<br>
-&nbsp;&nbsp;&nbsp;&nbsp;[Tutorials](https://cycfi.github.io/q/q/v1.6/tutorials.html)<br>
-&nbsp;&nbsp;&nbsp;&nbsp;[Reference](https://cycfi.github.io/q/q/v1.6/reference.html)
+`master` is always the latest stable release, currently v1.6. The next one, v1.7, is developed on `develop`. Q is tested on every platform and drawing backend:
+
+[![Build, by platform and backend](https://cycfi.github.io/q/status/build.svg)](https://github.com/cycfi/q/actions)
 
 ## <a name="jdeguzman"></a>The Author
 

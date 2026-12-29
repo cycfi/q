@@ -2,7 +2,76 @@
 
 include::common.adoc[]
 
-== Introduction
+*Q is a {cpp}20 library for audio DSP: pitch detection, pitch shifting, synthesis, filters, dynamics and MIDI 2.0.* Write your DSP once and run it on a desktop or on a microcontroller. Add QPlug, and it becomes a CLAP, VST3 and AudioUnit plugin with a GUI.
+
+[cols="1,3"]
+|===
+
+| *xref:installation.adoc[Set Up]*
+| Build Q with its tests and examples, on macOS, Windows, Linux or a xref:microcontrollers.adoc[microcontroller].
+
+| *xref:tutorials.adoc[Learn by Example]*
+| 21 tutorials, easiest first: from a sine wave to polyphonic synths, and from a gain plugin to a DX7.
+
+| *xref:reference.adoc[Look It Up]*
+| The reference for Q, QIO and QPlug. New to Q? Read the {fundamentals} first.
+
+| *xref:q_plug:index.adoc[Build a Plugin]*
+| QPlug: the DSP, the parameters and the GUI as three plain classes.
+
+|===
+
+== New in v1.6
+
+video::https://media.cycfi.com/q/bacf-pitch-shifter/q_bender_e_chord.mp4[poster=https://media.cycfi.com/q/bacf-pitch-shifter/q_bender_e_chord-poster.jpg, width=684]
+
+*Q Bender* on an open E chord: dive an octave, spring back, pull up an octave, then release into vibrato. Get the beta for https://media.cycfi.com/q/q-bender/Q-Bender-1.0.0-beta-macOS.zip[macOS] or https://media.cycfi.com/q/q-bender/Q-Bender-1.0.0-beta-Windows.zip[Windows], or read https://github.com/cycfi/q/tree/master/example/q_plug/bender[the source].
+
+* *{pitch_shifting} for single notes and chords.* The {bacf_pitch_shifter} bends by a ratio that may change every sample. At rest, it adds no latency.
+* *{formant_preservation}.* It learns your instrument's formants as you play, and keeps them in place as the pitch moves.
+* *xref:reference/spectral.adoc[Spectral Tools].* Learn a sound's spectrum, give one sound the spectral envelope of another, and convolve with no latency.
+* *xref:reference/spectral/fft.adoc[Faster FFTs].* Float transforms run on PFFFT, about 4x faster than Q's own.
+* *Two new plugin tutorials:* the xref:q_plug:tutorials/sampler.adoc[Sampler] and the xref:q_plug:tutorials/looper.adoc[Looper].
+
+The https://github.com/cycfi/q/blob/master/NEWS.md[release notes] have the rest, including what to change in code written for v1.5.
+
+== A Taste of Q
+
+An octaver. It plays the input together with the same sound an octave down, on chords too:
+
+[source,c++]
+----
+#include <q/support/literals.hpp>
+#include <q/fx/bacf_pitch_shifter.hpp>
+#include <q/fx/biquad.hpp>
+
+namespace q = cycfi::q;
+using namespace q::literals;
+
+class octaver
+{
+public:
+
+   octaver(float sps)
+    : _shift{sps}
+    , _lp{800_Hz, sps}
+   {}
+
+   float operator()(float s)
+   {
+      return 0.5f * (s + _lp(_shift(s, 0.5f)));
+   }
+
+private:
+
+   q::bacf_pitch_shifter   _shift;
+   q::lowpass              _lp;
+};
+----
+
+This is how Q works: the building blocks are function objects, most of them taking a sample and returning one, and you compose them into bigger ones. Units are types, so `800_Hz` cannot be mistaken for `800_ms`. {fundamentals} explains both.
+
+== About Q
 
 image:q.svg[alt="Q", width=120, role=left]is a cross-platform C++ library for Audio Digital Signal Processing. Aptly named after the "Q factor", a dimensionless parameter that describes the quality of a resonant circuit, the Q DSP Library is designed to be simple and elegant, as the simplicity of its name suggests, and efficient enough to run
 on small microcontrollers.
@@ -23,7 +92,7 @@ https://opensource.org/licenses/MIT[MIT License].
 * xref:fundamentals.adoc#_function_objects[{cpp}20 Concepts and Composable Function Objects]
 * xref:reference/q_lib.adoc#_contents[Highly Reusable, Modular Building Blocks]
 * <<_dependencies,Header-Only DSP Core, Third-Party Code Optional>>
-* https://github.com/cycfi/q/blob/develop/LICENSE[MIT License]
+* https://github.com/cycfi/q/blob/master/LICENSE[MIT License]
 
 *Desktop to Microcontroller*
 
@@ -40,12 +109,14 @@ https://opensource.org/licenses/MIT[MIT License].
 *Signal Processing*
 
 * xref:reference/pitch.adoc#_overview[BACF Pitch Detection: Sub-Cent Accuracy]
+* xref:reference/pitch_shifting.adoc#_overview[BACF Pitch Shifting with Formant Preservation]
 * xref:reference/misc/signal_conditioner.adoc#_overview[Signal Conditioning for Real Instruments]
 * xref:reference/biquad.adoc#_overview[Biquad Filters]
 * xref:reference/resonant.adoc#_overview[Resonant Filters: State Variable, Moog and OTA Ladders]
 * xref:reference/synth/va.adoc#_overview[Virtual Analog Synthesis]
 * xref:reference/synth/fm.adoc#_a_clean_room_dx7[FM Synthesis: High-Fidelity DX7 Emulation]
 * xref:reference/synth/grain.adoc#_overview[Granular Synthesis]
+* xref:reference/spectral.adoc#_overview[Spectral Tools: FFT, Spectral Learner, LPC, EQ Matching, Convolution]
 * xref:reference/misc/delay.adoc#_overview[Delay Lines and Fractional Ring Buffers with Interpolation]
 * xref:reference/envelope.adoc[Envelope Followers: Peak, RMS, True RMS]
 * xref:reference/dynamic.adoc#_overview[Dynamics: Compressor, Expander, AGC]
@@ -61,7 +132,7 @@ https://opensource.org/licenses/MIT[MIT License].
 
 *Learning*
 
-* xref:tutorials.adoc#_overview[19 Step-by-Step Tutorials: From a Sine Wave to a DX7 Synth]
+* xref:tutorials.adoc#_overview[21 Step-by-Step Tutorials: From a Sine Wave to a DX7 Synth]
 
 == Three Layers
 
@@ -111,20 +182,6 @@ json] for state and presets. Fetched only when QPlug is built.
 The compiler, CMake and the few system packages each platform needs are in
 xref:setup.adoc#_dependencies[Q Setup and Installation] and
 xref:q_plug:setup.adoc#_dependencies[QPlug Setup and Installation].
-
-== Where to Start
-
-The navigation follows the path through Q:
-
-. *Set up.* xref:setup.adoc[Q Setup and Installation] builds Q and QIO
-  with their tests and examples; xref:q_plug:setup.adoc[QPlug Setup and
-  Installation] adds what plugins need.
-. *Learn by example.* The xref:tutorials/index.adoc[Q Tutorials] go from a
-  sine oscillator to polyphonic synths, easiest first; the
-  xref:q_plug:tutorials/index.adoc[QPlug Tutorials] build a plugin.
-. *Look things up.* The xref:reference/q_lib.adoc[Q Reference], which
-  opens with {fundamentals}, the xref:reference/q_io.adoc[QIO Reference]
-  and the xref:q_plug:index.adoc[QPlug Reference].
 
 == The Author
 
