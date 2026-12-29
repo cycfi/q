@@ -46,13 +46,13 @@ FetchContent_Declare(
 )
 # Cycfi's fork, branch q-pin-0.17: upstream 0.17.0 (free-audio main
 # 806bba0), a standalone that reports a plugin it cannot create instead
-# of crashing, and a CLAP that stays out of a per-config folder under
-# multi-config generators (Visual Studio, Xcode). Back to free-audio once
-# those land.
+# of crashing, a CLAP that stays out of a per-config folder under
+# multi-config generators (Visual Studio, Xcode), and a VST3 that flags its
+# output silent only when it is. Back to free-audio once those land.
 FetchContent_Declare(
    clap_wrapper
    GIT_REPOSITORY https://github.com/cycfi/clap-wrapper.git
-   GIT_TAG 62ef7108ce2eead8c5f4527f83a114ae3a56f09e
+   GIT_TAG 74878b9cb0407589ec721815b7f219f2d30d7f75
    SOURCE_SUBDIR do-not-add          # added below, EXCLUDE_FROM_ALL
 )
 FetchContent_Declare(
