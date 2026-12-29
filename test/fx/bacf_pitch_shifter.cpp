@@ -684,6 +684,46 @@ TEST_CASE("bacf_pitch_shifter: at rest, the next pick plays dry",
       REQUIRE(y[t] == x[t]);
 }
 
+TEST_CASE("bacf_pitch_shifter: a bend in a near-silence does no harm",
+   "[bacf_pitch_shifter]")
+{
+   // A host's silence may be a tiny signal, not zeros: here at the Nyquist
+   // frequency, from 1e-10 down. A bend in it splices on almost no energy.
+   constexpr float sps = 48000;
+   auto const quiet = std::size_t(1.0 * sps);
+   auto const again = std::size_t(2.0 * sps);
+   auto const end = std::size_t(3.0 * sps);
+
+   for (auto level : {1e-10f, 1e-12f, 1e-15f})
+   {
+      for (auto ratio : {0.5f, 0.7f, 1.4f, 2.0f})
+      {
+         q::bacf_pitch_shifter shifter{sps};
+         double sum = 0;
+         bool finite = true;
+         for (std::size_t t = 0; t != end && finite; ++t)
+         {
+            bool const silent = t >= quiet && t < again;
+            bool const bent = silent && t >= quiet + std::size_t(0.3 * sps)
+               && t < quiet + std::size_t(0.9 * sps);
+            auto const tone = 0.2f * float(
+               std::sin(2 * std::numbers::pi * 110.0 * t / sps));
+            auto const hush = t & 1 ? level : -level;
+            auto const y = shifter(
+               silent ? hush : tone, bent ? ratio : 1.0f);
+
+            finite = std::isfinite(y);
+            if (t >= end - std::size_t(0.5 * sps))
+               sum += y * y;
+         }
+         INFO("level " << level << ", ratio " << ratio);
+         REQUIRE(finite);
+         REQUIRE_THAT(std::sqrt(sum / (0.5 * sps))
+          , WithinRel(0.2 / std::numbers::sqrt2, 0.02));
+      }
+   }
+}
+
 TEST_CASE("bacf_pitch_shifter: reset starts afresh", "[bacf_pitch_shifter]")
 {
    float sps;

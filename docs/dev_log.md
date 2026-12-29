@@ -11,6 +11,17 @@ commits; the feature branches they first cited were squash-merged and no
 longer resolve. The full text before the trim: `git show
 308ddccb:docs/dev_log.md`.
 
+## 2026-12-30
+
+**TL;DR** v1.6.1 fixes the pitch shifter going silent, or crashing, after a
+bend in near-silence.
+
+`d8dd7b79`: Q Bender went silent in Nuendo, reported by lulu. Nuendo's silence
+is about 1e-10, not zero, and a bend in it splices on windows whose
+energies are above zero but whose product underflows to 0. The correlation
+was then 0 / 0, and the read never came back from a NaN position. `refine`
+and `best_jump` now multiply the two square roots instead.
+
 ## 2026-12-29
 
 **TL;DR** v1.6.0 is released, without the beta 3 tag. The macOS CI moved
