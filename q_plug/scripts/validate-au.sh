@@ -166,7 +166,7 @@ done
 
 if [ -n "$PLUGINVAL_BIN" ]; then
     echo "=== pluginval (AU) ==="
-    if "$PLUGINVAL_BIN" --validate-in-process --strictness-level 5 "$PLUGIN"
+    if "$PLUGINVAL_BIN" --validate-in-process --strictness-level 10 "$PLUGIN"
     then
         PASS=$((PASS+1))
     else

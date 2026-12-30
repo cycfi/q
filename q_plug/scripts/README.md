@@ -55,7 +55,7 @@ CLAP_VALIDATOR=/path/to/clap-validator q_plug/scripts/validate.sh
 
 ## validate-vst3.sh
 
-Runs pluginval at strictness level 5 on the VST3 bundle, in process.
+Runs pluginval at strictness level 10 on the VST3 bundle, in process.
 Expected: SUCCESS. If the Steinberg SDK validator is found it runs that
 too; otherwise it says so and skips.
 

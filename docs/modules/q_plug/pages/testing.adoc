@@ -209,7 +209,7 @@ has no failures; tests skipped for extensions the plugin does not
 implement are normal.
 
 `validate-vst3.sh`:: Runs pluginval on the VST3, in process, at
-strictness level 5. Where Steinberg's own VST3 validator is installed, it
+strictness level 10. Where Steinberg's own VST3 validator is installed, it
 runs that too. The test passes when everything that ran passed.
 
 `validate-au.sh`:: macOS only. Checks that the bundle carries its
