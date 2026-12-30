@@ -9,6 +9,7 @@
 #include <q/support/base.hpp>
 #include <q/support/literals.hpp>
 #include <q/fx/svf.hpp>   // chamberlin_filter (reso_filter) lives here now
+#include <algorithm>
 #include <cmath>
 
 namespace cycfi::q
@@ -160,7 +161,7 @@ namespace cycfi::q
 
       dynamic_smoother(frequency base, float sensitivity, float sps)
        : sense(sensitivity * 4.0f)  // efficient linear cutoff mapping
-       , wc(as_double(base) / sps)
+       , wc(detail::below_nyquist(base, sps))
       {
          auto gc = std::tan(pi * wc);
          g0 = 2.0f * gc / (1.0f + gc);
@@ -190,7 +191,7 @@ namespace cycfi::q
 
       void base_frequency(frequency base, float sps)
       {
-         wc = as_double(base) / sps;
+         wc = detail::below_nyquist(base, sps);
          auto gc = std::tan(pi * wc);
          g0 = 2.0f * gc / (1.0f + gc);
       }

@@ -8,6 +8,7 @@
 
 #include <q/support/base.hpp>
 #include <q/support/literals.hpp>
+#include <algorithm>
 
 namespace cycfi::q
 {
@@ -17,12 +18,12 @@ namespace cycfi::q
    // The linear upward ramp generator generates a linearly increasing
    // amplitude from 0.0 to 1.0 specified by the duration (width) and samples
    // per second (sps) parameters. This is essentially a basic straight ramp
-   // from 0.0 to 1.0.
+   // from 0.0 to 1.0. A width under one sample counts as one.
    ////////////////////////////////////////////////////////////////////////////
    struct lin_upward_ramp_gen
    {
       lin_upward_ramp_gen(duration width, float sps)
-       : _rate{1.0f / (as_float(width) * sps)}
+       : _rate{rate(width, sps)}
       {
       }
 
@@ -34,7 +35,7 @@ namespace cycfi::q
 
       void config(duration width, float sps)
       {
-         _rate = 1.0f / (as_float(width) * sps);
+         _rate = rate(width, sps);
       }
 
       void reset()
@@ -43,6 +44,11 @@ namespace cycfi::q
       }
 
    private:
+
+      static float rate(duration width, float sps)
+      {
+         return std::min(1.0f / (as_float(width) * sps), 1.0f);
+      }
 
       float _rate;
       float _y = 0;

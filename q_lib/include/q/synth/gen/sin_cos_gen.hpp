@@ -71,6 +71,16 @@ namespace cycfi::q
    };
 
    using sin_cos_gen = basic_sin_cos_gen<double>;
+
+   namespace detail
+   {
+      // One cycle over width, for the window generators. A cycle under 4
+      // samples counts as 4: past that, the oscillator's amplitude grows.
+      inline frequency window_frequency(duration width, float sps)
+      {
+         return frequency(std::min(1.0f / as_float(width), sps / 4));
+      }
+   }
 }
 
 #endif

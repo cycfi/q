@@ -30,8 +30,8 @@ namespace cycfi::q
    struct basic_blackman_gen
    {
       basic_blackman_gen(duration width, float sps)
-       : cos1{frequency(1.0f / as_float(width)), sps}
-       , cos2{frequency(1.0f / as_float(width/2)), sps}
+       : cos1{detail::window_frequency(width, sps), sps}
+       , cos2{detail::window_frequency(width/2, sps), sps}
       {
       }
 
@@ -42,8 +42,8 @@ namespace cycfi::q
 
       void config(duration width, float sps, bool reset_ = false)
       {
-         cos1.config(frequency(1.0f / as_float(width)), sps);
-         cos2.config(frequency(1.0f / as_float(width/2)), sps);
+         cos1.config(detail::window_frequency(width, sps), sps);
+         cos2.config(detail::window_frequency(width/2, sps), sps);
          if (reset_)
             reset();
       }

@@ -5,6 +5,7 @@
 =============================================================================*/
 #define CATCH_CONFIG_MAIN
 #include <infra/catch.hpp>
+#include <q/fx/moving_average.hpp>
 #include <q/fx/moving_sum.hpp>
 #include <cmath>
 #include <cstdint>
@@ -121,4 +122,43 @@ TEST_CASE("Test_moving_sum_fill")
    // Filling again replaces everything that was there.
    ms.fill(-1);
    CHECK(ms() == -8);
+}
+
+TEST_CASE("Test_moving_sum_shortest_window")
+{
+   // A window holds one sample at least: the sum and the average are then
+   // the sample itself.
+   auto constexpr sps = 48000.0f;
+   auto const none = q::duration{0.0};
+   auto const short_ = q::duration{10e-6};      // half a sample
+
+   for (auto width : {none, short_})
+   {
+      q::moving_sum sum{width, sps};
+      CHECK(sum.size() == 1);
+      CHECK(sum(0.5f) == 0.5f);
+      CHECK(sum(0.25f) == 0.25f);
+
+      q::moving_average average{width, sps};
+      CHECK(average(0.5f) == 0.5f);
+      CHECK(average(0.25f) == 0.25f);
+
+      q::moving_average_ref ref{width, sps};
+      CHECK(ref.size() == 1);
+      CHECK(ref(0.5f, 0.0f) == 0.5f);
+      CHECK(ref(0.25f, 0.5f) == 0.25f);
+   }
+
+   q::moving_average average{8};
+   for (int i = 0; i != 8; ++i)
+      average(1.0f);
+   average.resize(0, true);
+   CHECK(average.size() == 1);
+   CHECK(average() == 1.0f);
+   CHECK(average(0.25f) == 0.25f);
+
+   q::moving_average_ref ref{8};
+   ref.resize(0);
+   CHECK(ref.size() == 1);
+   CHECK(ref(0.5f, 0.0f) == 0.5f);
 }

@@ -10,13 +10,15 @@
 #include <q/support/basic_concepts.hpp>
 #include <q/support/frequency.hpp>
 #include <q/utility/ring_buffer.hpp>
+#include <algorithm>
 #include <type_traits>
 
 namespace cycfi::q
 {
    ////////////////////////////////////////////////////////////////////////////
    // basic_moving_sum computes the moving sum of consecutive samples in a
-   // window specified by max_size samples or duration d and float sps.
+   // window specified by max_size samples or duration d and float sps. The
+   // window holds one sample at least.
    //
    // basic_moving_sum can be resized as long as the new size does not exceed
    // the original size (at construction time). When resizing with
@@ -38,8 +40,8 @@ namespace cycfi::q
       using accumulator_type = Accumulator;
 
       basic_moving_sum(std::size_t max_size)
-       : _buff(max_size)
-       , _size(max_size)
+       : _buff(std::max<std::size_t>(max_size, 1))
+       , _size(std::max<std::size_t>(max_size, 1))
        , _sum{ 0 }
       {
          _buff.clear();
@@ -76,8 +78,8 @@ namespace cycfi::q
 
       void resize(std::size_t size, bool update = false)
       {
-         // We cannot exceed the original size
-         auto new_size = std::min(size, _buff.size());
+         // One sample at least, and we cannot exceed the original size
+         auto new_size = std::clamp<std::size_t>(size, 1, _buff.size());
 
          if (update)
          {
@@ -157,7 +159,8 @@ namespace cycfi::q
    // basic_moving_sum_ref computes the moving sum over a history the CALLER
    // owns: basic_moving_sum without the storage. It keeps only the window
    // size and the running sum, so any number of views share one history,
-   // each with its own window, for a size and a sum apiece.
+   // each with its own window, for a size and a sum apiece. A window holds
+   // one sample at least.
    //
    // The history is read BEFORE the caller pushes the current sample, and
    // holds at least `size` samples, `hist[0]` the most recent; any
@@ -180,7 +183,7 @@ namespace cycfi::q
       using accumulator_type = Accumulator;
 
       basic_moving_sum_ref(std::size_t size)
-       : _size(size)
+       : _size(std::max<std::size_t>(size, 1))
        , _sum{ 0 }
       {}
 
@@ -223,7 +226,7 @@ namespace cycfi::q
       // bounds the window, so it is the caller that must keep it long enough.
       void resize(std::size_t size)
       {
-         _size = size;
+         _size = std::max<std::size_t>(size, 1);
          clear();
       }
 
@@ -237,6 +240,7 @@ namespace cycfi::q
       template <concepts::IndexableContainer History>
       void resize(std::size_t size, History const& hist)
       {
+         size = std::max<std::size_t>(size, 1);
          if (size > _size)       // expand
          {
             for (auto i = _size; i != size; ++i)

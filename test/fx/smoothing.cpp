@@ -193,3 +193,32 @@ TEST_CASE("smoothed: a long time at a high sample rate still converges")
    CHECK(highest <= 1.0f);
    CHECK(sm() == Approx(1.0f - std::exp(-1.0f)).margin(0.001));
 }
+
+TEST_CASE("smoothed: a time of zero goes straight to the target")
+{
+   q::smoothed<q::one_pole_lowpass> one_pole{0_ms, sps, 1e-4f};
+   CHECK(one_pole(0.7f) == Approx(0.7f));
+   CHECK(one_pole(-0.3f) == Approx(-0.3f));
+
+   q::smoothed<q::dynamic_smoother> dynamic{0_ms, sps, 1e-4f};
+   CHECK(dynamic(0.7f) == Approx(0.7f));
+   CHECK(dynamic(-0.3f) == Approx(-0.3f));
+}
+
+TEST_CASE("dynamic_smoother: a base frequency past Nyquist stays bounded")
+{
+   for (double f : {24000.0, 30000.0, 48000.0, 1e9})
+   {
+      q::dynamic_smoother sm{q::frequency(f), sps};
+      float peak = 0.0f;
+      bool finite = true;
+      for (int i = 0; i != 10000; ++i)
+      {
+         auto y = sm(i & 1? 1.0f : -1.0f);
+         finite = finite && std::isfinite(y);
+         peak = std::max(peak, std::abs(y));
+      }
+      CHECK(finite);
+      CHECK(peak <= 1.0f);
+   }
+}

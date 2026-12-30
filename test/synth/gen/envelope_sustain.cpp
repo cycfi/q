@@ -10,7 +10,10 @@
 #include <infra/catch.hpp>
 
 #include <q/support/literals.hpp>
+#include <q/synth/gen/blackman_gen.hpp>
 #include <q/synth/gen/envelope_gen.hpp>
+#include <q/synth/gen/hamming_gen.hpp>
+#include <q/synth/gen/hann_gen.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -239,4 +242,57 @@ TEST_CASE("A held sustain has no rate to set")
    run(env, std::size_t(sps * 0.5f));
    auto const held = run(env, std::size_t(sps * 3.0f));
    CHECK(held.back() == Approx(held.front()).margin(0.001));
+}
+
+TEST_CASE("A sustain rate of zero runs down at once, and stays in range")
+{
+   q::adsr_envelope_gen::config config;
+   config.attack_rate = 1_ms;
+   config.decay_rate = 1_ms;
+   config.sustain_rate = 0_s;
+
+   q::adsr_envelope_gen env{config, sps};
+   env.attack();
+   auto held = run(env, 4800);
+   env.release();
+   auto released = run(env, 48000);
+
+   for (auto const& part : {held, released})
+   {
+      auto [low, high] = std::minmax_element(part.begin(), part.end());
+      CHECK(*low >= -1e-6f);
+      CHECK(*high <= 1.01f);              // the attack ends just past 1
+      CHECK(std::isfinite(*low));
+   }
+}
+
+TEST_CASE("A window generator of any width stays in range")
+{
+   auto check = [](auto gen, char const* name, double samples)
+   {
+      INFO(name << ", " << samples << " samples");
+      auto peak = [&]
+      {
+         float top = 0.0f;
+         for (int i = 0; i != 1000; ++i)
+         {
+            auto y = std::abs(gen());
+            top = std::isfinite(y)? std::max(top, y) : 1e30f;
+         }
+         return top;
+      };
+      CHECK(peak() < 2.0f);
+
+      // A good width afterwards, without a reset, works.
+      gen.config(10_ms, sps);
+      CHECK(peak() < 2.0f);
+   };
+
+   for (double samples : {0.0, 0.3, 1.0, 2.0, 3.0, 4.0, 6.0, 48.0})
+   {
+      auto const width = q::duration(samples / sps);
+      check(q::hann_gen{width, sps}, "hann", samples);
+      check(q::hamming_gen{width, sps}, "hamming", samples);
+      check(q::blackman_gen{width, sps}, "blackman", samples);
+   }
 }

@@ -28,7 +28,7 @@ namespace cycfi::q
    struct basic_hamming_gen
    {
       basic_hamming_gen(duration width, float sps)
-       : cos{frequency(1.0f / as_float(width)), sps}
+       : cos{detail::window_frequency(width, sps), sps}
       {
       }
 
@@ -39,7 +39,7 @@ namespace cycfi::q
 
       void config(duration width, float sps, bool reset_ = false)
       {
-         cos.config(frequency(1.0f / as_float(width)), sps);
+         cos.config(detail::window_frequency(width, sps), sps);
          if (reset_)
             reset();
       }
