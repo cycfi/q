@@ -71,8 +71,6 @@ namespace bend
       // The bend now, in semitones.
       float                   now() const { return _now; }
 
-      static constexpr double trace_time = 4.0;  // seconds
-
    private:
 
       bender_controller&      _ctl;

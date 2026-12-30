@@ -54,6 +54,13 @@ void bender_processor::reset()
    _scope_count = 0;
 }
 
+// Until the scope's trace is flat, so a sleep never leaves a bend drawn
+// halfway. The shifter's buffer, and all it follows, are done well before.
+std::uint32_t bender_processor::tail() const
+{
+   return std::uint32_t(bender_controller::scope_time * sps());
+}
+
 void bender_processor::operator()(midi::pitch_bend msg, std::size_t)
 {
    _bend = msg.value();

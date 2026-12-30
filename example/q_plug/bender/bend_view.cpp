@@ -122,7 +122,8 @@ namespace bend
    scope::scope(bender_controller& ctl)
     : _ctl{ctl}
     , _trace(
-         std::size_t(trace_time / bender_controller::scope_period), 0.0f)
+         std::size_t(bender_controller::scope_time
+          / bender_controller::scope_period), 0.0f)
    {}
 
    view_limits scope::limits(basic_context const&) const

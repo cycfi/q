@@ -41,6 +41,7 @@ public:
    void                 activate() override;
    void                 deactivate() override;
    void                 reset() override;
+   std::uint32_t        tail() const override;
 
    void                 process(
                            in_channels const& in

@@ -44,6 +44,7 @@ public:
 
    // The scope: one float per scope_period, the bend in semitones.
    static constexpr double scope_period = 0.005;    // seconds
+   static constexpr double scope_time = 4.0;        // what the editor shows
    q::ring_allocator    scope{1 << 14};
 
 protected:

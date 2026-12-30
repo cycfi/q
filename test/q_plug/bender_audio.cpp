@@ -86,7 +86,7 @@ namespace
             auto& phase = _phase[ch];
             for (auto& s : _in_buf[ch])
             {
-               s = 0.5f * std::sin(phase);
+               s = _level * std::sin(phase);
                phase += turn * (ch == 0 ? f : f * _interval) / sps;
                if (phase > turn)
                   phase -= turn;
@@ -102,7 +102,8 @@ namespace
          proc.audio_outputs_count = 1;
          proc.in_events = ev ? ev : no_events();
          proc.out_events = no_output_events();
-         REQUIRE(_plugin->process(_plugin, &proc) != CLAP_PROCESS_ERROR);
+         _status = _plugin->process(_plugin, &proc);
+         REQUIRE(_status != CLAP_PROCESS_ERROR);
          _steady += block;
 
          auto append = [](auto& to, auto const& from)
@@ -125,6 +126,8 @@ namespace
       std::int64_t            _steady = 0;
       float                   _phase[2] = {};
       float                   _interval = 1.5f;
+      float                   _level = 0.5f;
+      clap_process_status     _status = CLAP_PROCESS_CONTINUE;
    };
 
    // The frequency of the last `n` samples of y, from its upward zero
@@ -207,6 +210,40 @@ TEST_CASE("The wheel at the top plays an octave up")
    for (int i = 0; i != 80; ++i)
       fx.run(220.0f, nullptr, x, y);
    CHECK(frequency(y, sps / 2) == Approx(440.0f).epsilon(0.01));
+}
+
+TEST_CASE("It sleeps through a long silence, and keeps the bend")
+{
+   effect fx{2};
+   std::vector<float> x, y;
+   param_events wheel{7, 1.0};
+   fx.run(220.0f, &wheel._in, x, y);
+   for (int i = 0; i != 80; ++i)
+      fx.run(220.0f, nullptr, x, y);
+
+   // Awake for the four seconds the scope shows, and no longer than that
+   // and the end of the note
+   fx._level = 0.0f;
+   int blocks = 0;
+   while (fx._status != CLAP_PROCESS_SLEEP && blocks != 1000)
+   {
+      fx.run(220.0f, nullptr, x, y);
+      ++blocks;
+   }
+   CHECK(blocks > int(4 * sps / block));
+   CHECK(blocks < int(5 * sps / block));
+
+   y.clear();
+   for (int i = 0; i != 100; ++i)
+      fx.run(220.0f, nullptr, x, y);
+   CHECK(y == std::vector<float>(y.size(), 0.0f));
+
+   // The next note plays the octave up at once
+   fx._level = 0.5f;
+   y.clear();
+   for (int i = 0; i != 80; ++i)
+      fx.run(220.0f, nullptr, x, y);
+   CHECK(frequency(y, y.size() - sps / 10) == Approx(440.0f).epsilon(0.01));
 }
 
 TEST_CASE("With the wheel at rest, the host's bend plays")
