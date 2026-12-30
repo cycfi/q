@@ -13,8 +13,46 @@ longer resolve. The full text before the trim: `git show
 
 ## 2026-12-30
 
-**TL;DR** v1.6.1 fixes the pitch shifter going silent, or crashing, after a
-bend in near-silence.
+**TL;DR** A survey for divisions by zero found seven edge cases that gave
+NaN, Inf or a runaway, all now fixed, and the per-sample code multiplies
+where it divided. v1.6.1 fixes the pitch shifter going silent, or crashing,
+after a bend in near-silence.
+
+The limits below act where a cutoff, width or level is set, not in the
+processing loops, which cost the same as before. The FM fix is the one
+exception. Every fix has a test that failed first.
+
+`74107c9b`: the one-pole filters took their coefficient from `fast_exp`,
+which is coarse near 0. It came out negative below about 0.1 Hz at 48 kHz,
+so the filter ran away, and a 0.5 s smoother was 27% slow. It is now
+`expm1`, exact. No golden moved out of tolerance.
+
+`3b41a832`: an SVF or ladder cutoff past Nyquist, or below 0, blew up. It
+is held from 0 to just under Nyquist.
+
+`66906cec`: a biquad's bandwidth was NaN at 0 Hz, and infinite near Nyquist
+for wide bands. Its alpha is capped at 1e5, which moves very wide bands
+close to Nyquist slightly. A single precision biquad can still blow up
+below about 3 Hz at 48 kHz, whatever the bandwidth.
+
+`dede4558`: a time of 0 gave NaN or Inf. Sums and linear ramps now span at
+least one sample, and the cosine windows at least 4, where their oscillator
+is stable.
+
+`1c85af30`: an FM step past the sample rate overflowed its conversion:
+silent on ARM, a wrong tone on Intel. It is now 0. A six-operator voice
+costs 2.5% more on a steady note, 5% with vibrato, on the Mac.
+
+`dda4ba6c`: `eq_matcher` holds its source's level at -120 dB or more, and
+its gain at 60 dB or less, for a source fitted on silence.
+
+`7b32e5a2`: `wav_reader::position` divided by zero in a compressed file.
+
+`0516d0d3`: divisions by a number that stays the same are now
+multiplications. On a Cortex-M4, a 6-point Lagrange read goes from 11
+divide instructions to none, a cubic from 3, a moving average from 1, and a
+biquad's setup from 5 to 1. On the Mac the Lagrange read takes 2.6 ns
+against 4.1. Results move by float rounding only, under 4e-7.
 
 `d8dd7b79`: Q Bender went silent in Nuendo, reported by lulu. Nuendo's silence
 is about 1e-10, not zero, and a bend in it splices on windows whose
