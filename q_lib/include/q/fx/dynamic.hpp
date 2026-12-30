@@ -76,6 +76,7 @@ namespace cycfi::q
       float       ratio() const;
 
       decibel     _threshold, _width, _lower, _upper;
+      float       _inv_width;
       float       _slope;
    };
 
@@ -170,6 +171,7 @@ namespace cycfi::q
     , _width(width)
     , _lower(threshold - (_width * 0.5f))
     , _upper(threshold + (_width * 0.5f))
+    , _inv_width(1.0f / width.rep)
     , _slope(1.0f - ratio)
    {}
 
@@ -181,7 +183,7 @@ namespace cycfi::q
       }
       else if (env <= _upper)
       {
-         auto soft_slope = _slope * ((env - _lower) / _width) * 0.5f;
+         auto soft_slope = _slope * (env - _lower).rep * _inv_width * 0.5f;
          return soft_slope * (_lower - env);
       }
       else
@@ -202,6 +204,7 @@ namespace cycfi::q
       _width = val;
       _lower = _threshold - (_width * 0.5f);
       _upper = _threshold + (_width * 0.5f);
+      _inv_width = 1.0f / _width.rep;
    }
 
    inline void soft_knee_compressor::ratio(float ratio)

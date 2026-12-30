@@ -147,8 +147,9 @@ namespace cycfi::q
       transient_detector   _transient;
       float                _lp_g;              // the one-pole's gain
       float                _lp = 0.0f;         // its state
+      float                _inv_step;          // the inverse's, per ratio
       float                _inv_ratio = 0.0f;  // the inverse's, at its ratio
-      float                _inv_g = 1.0f;
+      float                _inv_gain = 1.0f;
       float                _inv = 0.0f;
       bacf_follower        _follower;
 
@@ -198,6 +199,7 @@ namespace cycfi::q
     , _env{duration{0.1}, sps}
     , _transient{sps}
     , _lp_g{float(1.0 - std::exp(-2_pi * lp_corner / sps))}
+    , _inv_step{float(-2_pi * lp_corner / sps)}
     , _follower{
          duration{double(lag_lo()) / sps}
        , duration{double(_lag_max) / sps}
@@ -424,9 +426,9 @@ namespace cycfi::q
       if (ratio != _inv_ratio)
       {
          _inv_ratio = ratio;
-         _inv_g = 1.0f - fast_exp(-2_pi * lp_corner * ratio / _sps);
+         _inv_gain = 1.0f / (1.0f - fast_exp(_inv_step * ratio));
       }
-      auto const out = _inv + (y - _inv) / _inv_g;
+      auto const out = _inv + (y - _inv) * _inv_gain;
       _inv = y;
       return out;
    }

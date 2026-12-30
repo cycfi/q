@@ -30,9 +30,11 @@ namespace cycfi::q
    template <typename T>
    constexpr T cubic_interpolate(T y0, T y1, T y2, T y3, T mu)
    {
-      auto const c1 = y2 - y0/T(3) - y1/T(2) - y3/T(6);
-      auto const c2 = (y0 + y2)/T(2) - y1;
-      auto const c3 = (y3 - y0)/T(6) + (y1 - y2)/T(2);
+      auto const r3 = T(1)/T(3);
+      auto const r6 = T(1)/T(6);
+      auto const c1 = y2 - y0*r3 - y1*T(0.5) - y3*r6;
+      auto const c2 = (y0 + y2)*T(0.5) - y1;
+      auto const c3 = (y3 - y0)*r6 + (y1 - y2)*T(0.5);
       return ((c3*mu + c2)*mu + c1)*mu + y1;
    }
 
@@ -52,10 +54,11 @@ namespace cycfi::q
    template <typename T>
    constexpr T bspline_interpolate(T y0, T y1, T y2, T y3, T mu)
    {
-      auto const c0 = (y0 + T(4)*y1 + y2) / T(6);
+      auto const r6 = T(1)/T(6);
+      auto const c0 = (y0 + T(4)*y1 + y2) * r6;
       auto const c1 = (y2 - y0) * T(0.5);
       auto const c2 = (y0 - T(2)*y1 + y2) * T(0.5);
-      auto const c3 = (y3 - y0)/T(6) + (y1 - y2)*T(0.5);
+      auto const c3 = (y3 - y0)*r6 + (y1 - y2)*T(0.5);
       return ((c3*mu + c2)*mu + c1)*mu + c0;
    }
 
@@ -67,11 +70,19 @@ namespace cycfi::q
    constexpr T lagrange6_interpolate(
       T y0, T y1, T y2, T y3, T y4, T y5, T mu)
    {
-      auto const c1 = y0/T(20) - y1/T(2) - y2/T(3) + y3 - y4/T(4) + y5/T(30);
-      auto const c2 = (T(16)*(y1 + y3) - (y0 + y4))/T(24) - T(1.25)*y2;
-      auto const c3 = (T(10)*y2 - T(14)*y3 + T(7)*y4 - y0 - y1 - y5)/T(24);
-      auto const c4 = (y0 + y4)/T(24) - (y1 + y3)/T(6) + y2/T(4);
-      auto const c5 = (y1 - y4)/T(24) + (y3 - y2)/T(12) + (y5 - y0)/T(120);
+      auto const r3 = T(1)/T(3);
+      auto const r6 = T(1)/T(6);
+      auto const r12 = T(1)/T(12);
+      auto const r20 = T(1)/T(20);
+      auto const r24 = T(1)/T(24);
+      auto const r30 = T(1)/T(30);
+      auto const r120 = T(1)/T(120);
+      auto const c1 =
+         y0*r20 - y1*T(0.5) - y2*r3 + y3 - y4*T(0.25) + y5*r30;
+      auto const c2 = (T(16)*(y1 + y3) - (y0 + y4))*r24 - T(1.25)*y2;
+      auto const c3 = (T(10)*y2 - T(14)*y3 + T(7)*y4 - y0 - y1 - y5)*r24;
+      auto const c4 = (y0 + y4)*r24 - (y1 + y3)*r6 + y2*T(0.25);
+      auto const c5 = (y1 - y4)*r24 + (y3 - y2)*r12 + (y5 - y0)*r120;
       return ((((c5*mu + c4)*mu + c3)*mu + c2)*mu + c1)*mu + y2;
    }
 

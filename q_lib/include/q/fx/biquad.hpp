@@ -104,12 +104,14 @@ namespace cycfi::q
 
          biquad make()
          {
-            return biquad(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0);
+            auto const g = 1.0 / a0;
+            return biquad(b0 * g, b1 * g, b2 * g, a1 * g, a2 * g);
          }
 
          void config(biquad& bq)
          {
-            bq.config(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0);
+            auto const g = 1.0 / a0;
+            bq.config(b0 * g, b1 * g, b2 * g, a1 * g, a2 * g);
          }
 
          double omega, sin, cos, alpha;

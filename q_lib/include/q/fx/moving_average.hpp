@@ -8,9 +8,32 @@
 
 #include <q/support/base.hpp>
 #include <q/fx/moving_sum.hpp>
+#include <concepts>
+#include <cstddef>
 
 namespace cycfi::q
 {
+   namespace detail
+   {
+      // A sum over n, as a multiplication for floating point. Integers
+      // divide.
+      template <typename T>
+      struct mean_of
+      {
+         mean_of(std::size_t) {}
+         T operator()(T sum, std::size_t n) const { return sum / n; }
+      };
+
+      template <std::floating_point T>
+      struct mean_of<T>
+      {
+         mean_of(std::size_t n) : _scale{T(1) / T(n)} {}
+         T operator()(T sum, std::size_t) const { return sum * _scale; }
+
+         T _scale;
+      };
+   }
+
    ////////////////////////////////////////////////////////////////////////////
    // The moving_average is the simplest and most efficient FIR filter. It is
    // also the most common filter in DSP primarily due to its simplicity. But
@@ -45,9 +68,19 @@ namespace cycfi::q
 
       T operator()() const
       {
-         // Return the average
-         return this->sum() / this->size();
+         return _mean(this->sum(), this->size());
       }
+
+      template <typename... Args>
+      void resize(Args const&... args)
+      {
+         base_type::resize(args...);
+         _mean = {this->size()};
+      }
+
+   private:
+
+      detail::mean_of<T> _mean{this->size()};
    };
 
    using moving_average = basic_moving_average<float>;
@@ -85,9 +118,19 @@ namespace cycfi::q
 
       T operator()() const
       {
-         // Return the average
-         return this->sum() / this->size();
+         return _mean(this->sum(), this->size());
       }
+
+      template <typename... Args>
+      void resize(Args const&... args)
+      {
+         base_type::resize(args...);
+         _mean = {this->size()};
+      }
+
+   private:
+
+      detail::mean_of<T> _mean{this->size()};
    };
 
    using moving_average_ref = basic_moving_average_ref<float>;
