@@ -175,3 +175,21 @@ TEST_CASE("smoothed: using dynamic smoother works as well as one-pole")
       CHECK(sm() == 1.0f);       // the smoother itself lands on the target
    }
 }
+
+TEST_CASE("smoothed: a long time at a high sample rate still converges")
+{
+   constexpr auto rate = 192000.0f;
+   q::smoothed<q::one_pole_lowpass> sm{1_s, rate, 1e-4f};
+
+   float lowest = 1.0f;
+   float highest = 0.0f;
+   for (int i = 0; i != int(rate); ++i)
+   {
+      auto y = sm(1.0f);
+      lowest = std::min(lowest, y);
+      highest = std::max(highest, y);
+   }
+   CHECK(lowest >= 0.0f);
+   CHECK(highest <= 1.0f);
+   CHECK(sm() == Approx(1.0f - std::exp(-1.0f)).margin(0.001));
+}

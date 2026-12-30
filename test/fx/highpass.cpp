@@ -9,6 +9,7 @@
 #include <q/support/literals.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace q = cycfi::q;
 using namespace q::literals;
@@ -32,5 +33,22 @@ TEST_CASE("one_pole_highpass: stable for every cutoff up to Nyquist")
          peak = std::max(peak, hp(1.0f));
       CHECK(peak <= 1.0f);
       CHECK(hp() == Approx(0.0f).margin(1e-4));
+   }
+}
+
+TEST_CASE("one_pole_highpass: a very low cutoff is exact and stays stable")
+{
+   for (float rate : {44100.0f, 48000.0f, 96000.0f, 192000.0f})
+   {
+      for (double f : {0.001, 0.01, 0.1, 0.5, 4.0, 100.0})
+      {
+         q::one_pole_highpass hp{q::frequency(f), rate};
+         auto const exact = -std::expm1(-2 * q::pi * f / rate);
+         CHECK(hp.a == Approx(exact).epsilon(1e-5));
+
+         hp.cutoff(1_kHz, rate);
+         hp.cutoff(q::frequency(f), rate);
+         CHECK(hp.a == Approx(exact).epsilon(1e-5));
+      }
    }
 }

@@ -9,6 +9,7 @@
 #include <q/support/base.hpp>
 #include <q/support/literals.hpp>
 #include <q/fx/svf.hpp>   // chamberlin_filter (reso_filter) lives here now
+#include <cmath>
 
 namespace cycfi::q
 {
@@ -110,7 +111,7 @@ namespace cycfi::q
       {}
 
       one_pole_lowpass(frequency freq, float sps)
-       : a(1.0 - fast_exp(-2_pi * as_double(freq) / sps))
+       : a(-std::expm1(-2_pi * as_double(freq) / sps))
       {}
 
       float operator()(float s)
@@ -131,7 +132,7 @@ namespace cycfi::q
 
       void cutoff(frequency freq, float sps)
       {
-         a = 1.0 - fast_exp(-2_pi * as_double(freq) / sps);
+         a = -std::expm1(-2_pi * as_double(freq) / sps);
       }
 
       float y = 0.0f, a;

@@ -9,6 +9,7 @@
 #include <q/support/literals.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 // leaky_integrator is deprecated; its tests stay until it is removed.
 #if defined(_MSC_VER)
@@ -109,5 +110,22 @@ TEST_CASE("one_pole_lowpass: stable for every cutoff up to Nyquist")
          peak = std::max(peak, lp(1.0f));
       CHECK(peak <= 1.0f);
       CHECK(lp() == Approx(1.0f).margin(1e-4));
+   }
+}
+
+TEST_CASE("one_pole_lowpass: a very low cutoff is exact and stays stable")
+{
+   for (float rate : {44100.0f, 48000.0f, 96000.0f, 192000.0f})
+   {
+      for (double f : {0.001, 0.01, 0.1, 0.5, 4.0, 100.0})
+      {
+         q::one_pole_lowpass lp{q::frequency(f), rate};
+         auto const exact = -std::expm1(-2 * q::pi * f / rate);
+         CHECK(lp.a == Approx(exact).epsilon(1e-5));
+
+         lp.cutoff(1_kHz, rate);
+         lp.cutoff(q::frequency(f), rate);
+         CHECK(lp.a == Approx(exact).epsilon(1e-5));
+      }
    }
 }
