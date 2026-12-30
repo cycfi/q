@@ -10,11 +10,23 @@
 #include <q/support/audio_stream.hpp>
 #include <q/midi/messages.hpp>
 #include <q/midi/ump.hpp>
+#include <q/midi/ump_messages.hpp>
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 
 namespace cycfi::q_plug
 {
+   ////////////////////////////////////////////////////////////////////////////
+   // Where a processor's MIDI goes: the plugin, which passes it to the host.
+   ////////////////////////////////////////////////////////////////////////////
+   struct midi_sink
+   {
+      virtual                 ~midi_sink() = default;
+      virtual void            send_midi(q::midi_2_0::packet const& p
+                               , std::size_t time) = 0;
+   };
+
    ////////////////////////////////////////////////////////////////////////////
    // The processor
    ////////////////////////////////////////////////////////////////////////////
@@ -75,10 +87,29 @@ namespace cycfi::q_plug
       virtual void            midi(q::midi_1_0::raw_message, std::size_t) {}
       virtual void            midi(q::midi_2_0::packet const&, std::size_t) {}
 
+      // Whether the processor sends MIDI. The host offers a note output
+      // port only to one that returns true, and sends of any other are
+      // ignored.
+      virtual bool            has_midi_output() const { return false; }
+
+   protected:
+
+      void                    send(q::midi_2_0::packet const& p
+                               , std::size_t time);
+
+                              template <int N>
+      void                    send(q::midi_2_0::packet_message<N> const& msg
+                               , std::size_t time);
+
+                              template <int N>
+      void                    send(q::midi_1_0::message<N> const& msg
+                               , std::size_t time);
+
    private:
 
       friend class plugin;
 
+      midi_sink*              _midi_out = nullptr;
       std::uint32_t           _sps = 0;
       std::uint32_t           _max_frames = 0;
    };
@@ -91,6 +122,41 @@ namespace cycfi::q_plug
    inline bool processor::accepts(channel_config config) const
    {
       return config == channels();
+   }
+
+   // Send a message to the host, from process or on receiving MIDI, at a
+   // frame counted as the times and frames given there are. Messages may
+   // be sent in any order. A MIDI 2.0 message reaches a host that takes
+   // only MIDI 1.0 narrowed to it, without its per-note controls.
+   inline void processor::send(
+      q::midi_2_0::packet const& p, std::size_t time)
+   {
+      if (_midi_out)
+         _midi_out->send_midi(p, time);
+   }
+
+   template <int N>
+   inline void processor::send(
+      q::midi_2_0::packet_message<N> const& msg, std::size_t time)
+   {
+      std::uint32_t w[4] = {};
+      std::copy_n(msg.data, N, w);
+      send(q::midi_2_0::packet{w[0], w[1], w[2], w[3]}, time);
+   }
+
+   // A MIDI 1.0 message, in the packet MIDI 2.0 has for it, on group 0.
+   template <int N>
+   inline void processor::send(
+      q::midi_1_0::message<N> const& msg, std::size_t time)
+   {
+      namespace type = q::midi_2_0::message_type;
+      bool const is_system = msg.data[0] >= q::midi_1_0::status::sysex;
+
+      std::uint32_t word = is_system ? type::system : type::midi1_voice;
+      word <<= 4;                               // the type, then the group
+      for (int i = 0; i != 3; ++i)
+         word = (word << 8) | (i < N ? msg.data[i] : 0);
+      send(q::midi_2_0::packet{word}, time);
    }
 }
 

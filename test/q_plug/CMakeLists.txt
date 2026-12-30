@@ -15,6 +15,7 @@ set(test_sources
    gui_scale.cpp
    controller_post.cpp
    sleep.cpp
+   midi_output.cpp
 )
 
 # Tests that drive a whole plugin through its CLAP entry, named for the
@@ -127,6 +128,11 @@ target_compile_definitions(test_controller_post PRIVATE DO_NOT_USE_WMAIN)
 target_link_libraries(test_sleep PRIVATE q_plug)
 q_plug_add_host(test_sleep QPlugTestSleep)
 target_compile_definitions(test_sleep PRIVATE DO_NOT_USE_WMAIN)
+
+# And MIDI output: a plugin that sends what each case tells it to.
+target_link_libraries(test_midi_output PRIVATE q_plug)
+q_plug_add_host(test_midi_output QPlugTestMidiOutput)
+target_compile_definitions(test_midi_output PRIVATE DO_NOT_USE_WMAIN)
 
 # The stage 5 preset test reads the file the plugin ships, from the source
 # tree, so it checks what is committed rather than what was copied.

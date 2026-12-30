@@ -34,7 +34,7 @@ namespace cycfi::q_plug
    // A headless plugin returns nullptr from make_presenter: no view, and
    // the host is told so.
    ////////////////////////////////////////////////////////////////////////////
-   class plugin : public base_plugin, edit_sink, view_sink
+   class plugin : public base_plugin, edit_sink, view_sink, midi_sink
    {
    public:
                               plugin();
@@ -54,6 +54,7 @@ namespace cycfi::q_plug
       bool                    can_sleep() const override;
 
       bool                    has_midi_input() const override;
+      bool                    has_midi_output() const override;
       void                    midi(q::midi_1_0::raw_message msg
                                , std::size_t time) override;
       void                    midi(q::midi_2_0::packet const& p
@@ -91,6 +92,10 @@ namespace cycfi::q_plug
       // view_sink: the presenter's requests, on to the host
       bool                    request_resize(elements::extent size) override;
 
+      // midi_sink: what the processor sends, on to the host
+      void                    send_midi(q::midi_2_0::packet const& p
+                               , std::size_t time) override;
+
    private:
 
       // Under this, -120 dB, a sample is silence. Hosts differ in what
@@ -126,6 +131,7 @@ namespace cycfi::q_plug
       _controller->init(static_cast<edit_sink&>(*this));
       if (_presenter)
          _presenter->sink(static_cast<view_sink&>(*this));
+      _processor->_midi_out = static_cast<midi_sink*>(this);
    }
 
    inline bool plugin::init()
@@ -266,6 +272,19 @@ namespace cycfi::q_plug
    {
       stay_awake();
       _processor->midi(p, time);
+   }
+
+   inline bool plugin::has_midi_output() const
+   {
+      return _processor->has_midi_output();
+   }
+
+   // A processor that sends is not silent, whatever its audio.
+   inline void plugin::send_midi(
+      q::midi_2_0::packet const& p, std::size_t time)
+   {
+      stay_awake();
+      base_plugin::send_midi(p, time);
    }
 
    inline channel_config plugin::channels() const

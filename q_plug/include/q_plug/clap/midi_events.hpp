@@ -9,6 +9,8 @@
 #include <q/midi/messages.hpp>
 #include <q/midi/ump.hpp>
 #include <q/midi/ump_messages.hpp>
+#include <q/midi/translate.hpp>
+#include <q/midi/ump_processor.hpp>
 #include <clap/clap.h>
 #include <algorithm>
 #include <cmath>
@@ -160,6 +162,68 @@ namespace cycfi::q_plug
          default:
             return false;
       }
+   }
+
+   ////////////////////////////////////////////////////////////////////////////
+   // A processor's messages as events for the host.
+   //
+   // A MIDI 1.0 message goes out in the MIDI dialect. A MIDI 2.0 one goes
+   // out as it is if the host takes MIDI 2.0; if not, Q's to_midi1 narrows
+   // it, which may make several events of one, and what has no MIDI 1.0
+   // form, the per-note messages among it, is dropped.
+   ////////////////////////////////////////////////////////////////////////////
+   namespace detail
+   {
+      template <typename Event>
+      inline clap_event_header_t event_header(
+         std::uint16_t type, std::uint32_t time)
+      {
+         return {sizeof(Event), time, CLAP_CORE_EVENT_SPACE_ID, type, 0};
+      }
+
+      struct midi_event_writer : q::midi_1_0::processor
+      {
+         using q::midi_1_0::processor::operator();
+
+         explicit midi_event_writer(clap_output_events_t const* out)
+          : _out{out}
+         {}
+
+         template <int N>
+         void operator()(
+            q::midi_1_0::message<N> const& msg, std::size_t time)
+         {
+            clap_event_midi_t ev{};
+            ev.header = event_header<clap_event_midi_t>(
+               CLAP_EVENT_MIDI, std::uint32_t(time));
+            std::copy_n(msg.data, N, ev.data);
+            _out->try_push(_out, &ev.header);
+         }
+
+         clap_output_events_t const* _out;
+      };
+   }
+
+   inline void push_events(clap_output_events_t const* out
+    , q::midi_2_0::packet const& p, std::uint32_t time, bool takes_midi2)
+   {
+      namespace type = q::midi_2_0::message_type;
+      bool const is_midi1 = p.message_type() == type::midi1_voice
+         || p.message_type() == type::system;
+
+      if (is_midi1 || !takes_midi2)
+      {
+         detail::midi_event_writer writer{out};
+         q::midi_2_0::dispatch(p, time, q::midi_2_0::to_midi1{writer});
+         return;
+      }
+
+      clap_event_midi2_t ev{};
+      ev.header = detail::event_header<clap_event_midi2_t>(
+         CLAP_EVENT_MIDI2, time);
+      for (std::size_t i = 0; i != p.words(); ++i)
+         ev.data[i] = p.word(i);
+      out->try_push(out, &ev.header);
    }
 }
 

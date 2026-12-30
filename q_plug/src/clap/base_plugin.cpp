@@ -7,6 +7,7 @@
 #include <q_plug/host_view.hpp>
 #include <q_plug/plugin.hpp>
 #include <q_plug/clap/midi_events.hpp>
+#include <q_plug/clap/midi_output.hpp>
 #include <q_plug/clap/event_slices.hpp>
 #include <q_plug/log.hpp>
 #include <q/support/flush_denormals.hpp>
@@ -238,6 +239,9 @@ namespace cycfi::q_plug
       // try_locks, so it never blocks; edits it cannot take now go next time.
       std::mutex              _edits_mutex;
       std::vector<edit>       _edits;
+
+      midi_output             _midi_out;
+      bool                    _host_takes_midi2 = false;
    };
 
    ////////////////////////////////////////////////////////////////////////////
@@ -306,6 +310,12 @@ namespace cycfi::q_plug
    {
       if (_impl->_host)
          _impl->_host->request_callback(_impl->_host);
+   }
+
+   void base_plugin::send_midi(
+      q::midi_2_0::packet const& p, std::size_t time)
+   {
+      _impl->_midi_out.send(p, time);
    }
 
    bool base_plugin::request_view_resize(elements::extent size)
@@ -385,6 +395,12 @@ namespace cycfi::q_plug
             im._host->get_extension(im._host, CLAP_EXT_TIMER_SUPPORT));
          im._host_fd = static_cast<clap_host_posix_fd_support_t const*>(
             im._host->get_extension(im._host, CLAP_EXT_POSIX_FD_SUPPORT));
+
+         // A host that does not say is taken to know MIDI 1.0 only.
+         auto const notes = static_cast<clap_host_note_ports_t const*>(
+            im._host->get_extension(im._host, CLAP_EXT_NOTE_PORTS));
+         auto const taken = notes ? notes->supported_dialects(im._host) : 0;
+         im._host_takes_midi2 = (taken & CLAP_NOTE_DIALECT_MIDI2) != 0;
       }
       auto ok = plug.init();
       Q_PLUG_LOG(app, "init: {}", ok ? "ok" : "failed");
@@ -407,6 +423,8 @@ namespace cycfi::q_plug
       auto ch = plug.channels();
       Q_PLUG_LOG(app, "activate: {} Hz, {} to {} frames, {} in {} out"
        , sps, min_frames, max_frames, ch.inputs, ch.outputs);
+      if (plug.has_midi_output())
+         impl(plug)._midi_out.reserve(max_frames);
       return plug.activate(uint32_t(sps), min_frames, max_frames);
    }
 
@@ -479,15 +497,24 @@ namespace cycfi::q_plug
 
       // Events carry the frame they happen at, so the block is cut where
       // they fall and each piece is processed with the parameters and
-      // notes that were in force for it.
+      // notes that were in force for it. The time of an event counts from
+      // the start of the block, and the frames of a piece from its own; the
+      // MIDI sent from either counts the same way.
       bool changed = false;
+      auto& im = impl(plug);
+      auto& midi_out = im._midi_out;
+      if (plug.has_midi_output())
+         midi_out.open(proc->out_events, frames, im._host_takes_midi2);
+
       split_at_events(proc->in_events, frames
        , [&](clap_event_header_t const* hdr)
          {
+            midi_out.origin(0);
             apply_event(plug, hdr, changed);
          }
        , [&](std::uint32_t start, std::uint32_t count)
          {
+            midi_out.origin(start);
             if (start == 0)
             {
                base_plugin::in_channels in(in_data, in_count, count);
@@ -505,9 +532,9 @@ namespace cycfi::q_plug
             base_plugin::out_channels out(out_slice, out_count, count);
             plug.process(in, out);
          });
+      midi_out.close();
 
       // The models are updated on the main thread; ask the host for it.
-      auto& im = impl(plug);
       if (changed && im._host)
          im._host->request_callback(im._host);
 
@@ -553,8 +580,11 @@ namespace cycfi::q_plug
       {
          return &s_configurable_ports;
       }
-      if (!std::strcmp(id, CLAP_EXT_NOTE_PORTS) && self(p).has_midi_input())
+      if (!std::strcmp(id, CLAP_EXT_NOTE_PORTS)
+         && (self(p).has_midi_input() || self(p).has_midi_output()))
+      {
          return &s_note_ports;
+      }
       if (!std::strcmp(id, CLAP_EXT_TAIL) && self(p).tail() != infinite_tail)
          return &s_tail;
       if (!std::strcmp(id, CLAP_EXT_PARAMS))
@@ -686,30 +716,32 @@ namespace cycfi::q_plug
    ////////////////////////////////////////////////////////////////////////////
    // Impl: clap.note-ports
    //
-   // One input port, no output. Every dialect is accepted, since each ends
-   // in the same Q message, and MIDI 2.0 is preferred because it is the one
-   // that loses nothing: 16 bit velocity, 32 bit controllers, and per note
-   // messages a host would otherwise spend a channel to approximate. MPE is
-   // not claimed here; a plugin that answers it says so when it wires Q's
-   // mpe_reader.
+   // One port each way, if the plugin has it. Every dialect is accepted,
+   // since each ends in the same Q message, and MIDI 2.0 is preferred
+   // because it is the one that loses nothing: 16 bit velocity, 32 bit
+   // controllers, and per note messages a host would otherwise spend a
+   // channel to approximate. MPE is not claimed here; a plugin that answers
+   // it says so when it wires Q's mpe_reader. What goes out is MIDI, 2.0 or
+   // 1.0, never CLAP's notes.
    ////////////////////////////////////////////////////////////////////////////
-   uint32_t base_plugin_impl::note_ports_count(clap_plugin_t const*
+   uint32_t base_plugin_impl::note_ports_count(clap_plugin_t const* p
     , bool is_input)
    {
-      return is_input? 1 : 0;
+      auto const& plug = self(p);
+      return is_input? plug.has_midi_input() : plug.has_midi_output();
    }
 
-   bool base_plugin_impl::note_ports_get(clap_plugin_t const*, uint32_t index
-    , bool is_input, clap_note_port_info_t* info)
+   bool base_plugin_impl::note_ports_get(clap_plugin_t const* p
+    , uint32_t index, bool is_input, clap_note_port_info_t* info)
    {
-      if (index != 0 || !is_input)
+      if (index >= note_ports_count(p, is_input))
          return false;
 
       info->id = 0;
       info->supported_dialects =
-         CLAP_NOTE_DIALECT_MIDI
-       | CLAP_NOTE_DIALECT_MIDI2
-       | CLAP_NOTE_DIALECT_CLAP;
+         CLAP_NOTE_DIALECT_MIDI | CLAP_NOTE_DIALECT_MIDI2;
+      if (is_input)
+         info->supported_dialects |= CLAP_NOTE_DIALECT_CLAP;
       info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI2;
       std::snprintf(info->name, sizeof(info->name), "%s", "Notes");
       return true;

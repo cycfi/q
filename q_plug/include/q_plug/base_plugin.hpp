@@ -110,6 +110,13 @@ namespace cycfi::q_plug
       virtual void            midi(q::midi_2_0::packet const& p
                                , std::size_t time) = 0;
 
+      // Whether the plugin sends MIDI, and the way out for it, on the audio
+      // thread within process. The time counts as that of the call it is
+      // sent from.
+      virtual bool            has_midi_output() const = 0;
+      void                    send_midi(q::midi_2_0::packet const& p
+                               , std::size_t time);
+
       // The layout in use, whether the plugin can run in another, and the
       // change to it, made only to one it accepts, while it is deactivated.
       virtual channel_config  channels() const = 0;
