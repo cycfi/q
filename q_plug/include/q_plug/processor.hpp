@@ -57,6 +57,15 @@ namespace cycfi::q_plug
       // the values a processor starts with: activate builds from those.
       virtual void            parameters_changed() {}
 
+      // How long, in frames, the processor goes on once its input is
+      // silent: the longest it can still sound, settle or show something.
+      // Once the input and the output have both been silent that long, the
+      // plugin sleeps: process is not called, and the output is silence,
+      // until there is input, MIDI or a parameter change. The state is
+      // kept, not reset. A processor that sounds on its own, or runs on
+      // time, keeps the default and never sleeps.
+      virtual std::uint32_t   tail() const { return infinite_tail; }
+
       // What the host sent, at its sample offset into the block, on the
       // audio thread and before process is called. A processor that
       // handles notes derives from midi_processor rather than overriding

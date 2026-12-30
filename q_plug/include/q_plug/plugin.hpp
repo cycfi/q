@@ -6,7 +6,10 @@
 #if !defined(Q_PLUG_PLUGIN_HPP_SEPTEMBER_6_2026)
 #define Q_PLUG_PLUGIN_HPP_SEPTEMBER_6_2026
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <q_plug/base_plugin.hpp>
 #include <q_plug/processor.hpp>
@@ -47,6 +50,8 @@ namespace cycfi::q_plug
       void                    reset() override;
       void                    process(in_channels const& in
                                , out_channels const& out) override;
+      std::uint32_t           tail() const override;
+      bool                    can_sleep() const override;
 
       bool                    has_midi_input() const override;
       void                    midi(q::midi_1_0::raw_message msg
@@ -88,6 +93,15 @@ namespace cycfi::q_plug
 
    private:
 
+      // Under this, -120 dB, a sample is silence. Hosts differ in what
+      // they send for it: some send 1e-10, not zero.
+      static constexpr float  silence = 1e-6f;
+
+      static bool             is_silent(auto const& channels);
+      void                    process_or_sleep(
+                                 in_channels const& in
+                               , out_channels const& out);
+      void                    stay_awake();
       void                    advance_clock(std::size_t frames);
 
       controller_ptr          _controller;
@@ -96,6 +110,9 @@ namespace cycfi::q_plug
       std::optional<channel_config> _channels;  // once the host asks for one
       std::uint32_t           _changes = 0;     // the count last seen
       std::int64_t            _called_for = -1; // the due time asked for
+      std::uint64_t           _quiet = 0;       // frames of silence so far
+      std::atomic<bool>       _asleep = false;
+      std::atomic<bool>       _touched = false; // since the last block
    };
 
    ////////////////////////////////////////////////////////////////////////////
@@ -126,6 +143,7 @@ namespace cycfi::q_plug
       _changes = _controller->changes();
       _processor->activate();
       _processor->reset();
+      stay_awake();
       return true;
    }
 
@@ -145,6 +163,7 @@ namespace cycfi::q_plug
    inline void plugin::reset()
    {
       _processor->reset();
+      stay_awake();
    }
 
    // Each piece of a block between events: if a parameter changed since
@@ -154,10 +173,67 @@ namespace cycfi::q_plug
       if (auto const n = _controller->changes(); n != _changes)
       {
          _changes = n;
+         stay_awake();
          _processor->parameters_changed();
       }
-      _processor->process(in, out);
+      process_or_sleep(in, out);
       advance_clock(out.frames.size());
+   }
+
+   // The search stops at the first sample that is not silence: while there
+   // is sound, almost at once.
+   inline bool plugin::is_silent(auto const& channels)
+   {
+      for (std::size_t ch = 0; ch != channels.size(); ++ch)
+      {
+         auto const x = channels[ch];
+         auto const quiet = [](float s) { return std::abs(s) < silence; };
+         if (!std::all_of(x.begin(), x.end(), quiet))
+            return false;
+      }
+      return true;
+   }
+
+   // A block is processed whole or not at all, so a note that starts
+   // within one loses nothing. The input is looked at first: the host may
+   // give one buffer for both.
+   inline void plugin::process_or_sleep(
+      in_channels const& in, out_channels const& out)
+   {
+      if (_touched.exchange(false))
+         _quiet = 0;
+
+      auto const tail = _processor->tail();
+      bool const quiet = tail < infinite_tail && is_silent(in);
+      if (quiet && _quiet > tail)
+      {
+         for (std::size_t ch = 0; ch != out.size(); ++ch)
+            std::fill(out[ch].begin(), out[ch].end(), 0.0f);
+         return;
+      }
+
+      _processor->process(in, out);
+      _quiet = quiet && is_silent(out) ? _quiet + out.frames.size() : 0;
+      _asleep = _quiet > tail;
+   }
+
+   // Something reached the processor: count its silence afresh.
+   inline void plugin::stay_awake()
+   {
+      _touched = true;
+   }
+
+   inline std::uint32_t plugin::tail() const
+   {
+      return _processor->tail();
+   }
+
+   // Not while a task the processor posted waits: it is due in audio time,
+   // which stands still if the host stops calling.
+   inline bool plugin::can_sleep() const
+   {
+      constexpr auto none = std::numeric_limits<std::int64_t>::max();
+      return _asleep && !_touched && _controller->_posted.next_due() == none;
    }
 
    // The audio clock moves with the frames processed. When the earliest
@@ -182,11 +258,13 @@ namespace cycfi::q_plug
 
    inline void plugin::midi(q::midi_1_0::raw_message msg, std::size_t time)
    {
+      stay_awake();
       _processor->midi(msg, time);
    }
 
    inline void plugin::midi(q::midi_2_0::packet const& p, std::size_t time)
    {
+      stay_awake();
       _processor->midi(p, time);
    }
 
@@ -218,6 +296,7 @@ namespace cycfi::q_plug
    inline void plugin::set_parameter(int id, double value)
    {
       _controller->set_parameter(id, value);
+      stay_awake();
    }
 
    inline bool plugin::save_state(byte_ostream& out) const
@@ -230,7 +309,9 @@ namespace cycfi::q_plug
 
    inline bool plugin::load_state(byte_istream& in)
    {
-      return _controller->load_state(in);
+      auto const ok = _controller->load_state(in);
+      stay_awake();
+      return ok;
    }
 
    inline bool plugin::has_view() const
@@ -316,6 +397,7 @@ namespace cycfi::q_plug
 
    inline void plugin::edit_parameter(int id, double value)
    {
+      stay_awake();
       base_plugin::edit_parameter(id, value);
    }
 

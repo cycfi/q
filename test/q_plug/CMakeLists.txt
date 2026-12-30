@@ -14,6 +14,7 @@ set(test_sources
    bindable_proxy.cpp
    gui_scale.cpp
    controller_post.cpp
+   sleep.cpp
 )
 
 # Tests that drive a whole plugin through its CLAP entry, named for the
@@ -106,6 +107,11 @@ target_compile_definitions(test_bindable_proxy PRIVATE DO_NOT_USE_WMAIN)
 target_link_libraries(test_controller_post PRIVATE q_plug)
 q_plug_add_host(test_controller_post QPlugTestControllerPost)
 target_compile_definitions(test_controller_post PRIVATE DO_NOT_USE_WMAIN)
+
+# So is sleep: a plugin of its own that counts the frames it is handed.
+target_link_libraries(test_sleep PRIVATE q_plug)
+q_plug_add_host(test_sleep QPlugTestSleep)
+target_compile_definitions(test_sleep PRIVATE DO_NOT_USE_WMAIN)
 
 # The stage 5 preset test reads the file the plugin ships, from the source
 # tree, so it checks what is committed rather than what was copied.

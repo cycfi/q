@@ -55,6 +55,9 @@ namespace cycfi::q_plug
       bool                    operator==(channel_config const&) const = default;
    };
 
+   // The tail of a processor that never sleeps; see processor::tail.
+   constexpr std::uint32_t infinite_tail = 0x7fffffff;
+
    ////////////////////////////////////////////////////////////////////////////
    // The base plugin
    //
@@ -90,6 +93,12 @@ namespace cycfi::q_plug
       virtual void            reset() = 0;
       virtual void            process(in_channels const& in
                                , out_channels const& out) = 0;
+
+      // The processor's tail, in frames, and whether the host may stop
+      // calling process until there is sound, an event, or a request from
+      // us. Any thread.
+      virtual std::uint32_t   tail() const = 0;
+      virtual bool            can_sleep() const = 0;
 
       // The host's MIDI, at its sample offset into the block, on the audio
       // thread and before process. A plugin that handles none of it

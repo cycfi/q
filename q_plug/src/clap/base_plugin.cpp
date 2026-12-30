@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <numeric>
 #include <mutex>
@@ -111,6 +112,15 @@ namespace cycfi::q_plug
                                , char const* id);
       static void             on_main_thread(clap_plugin_t const* p);
 
+      // Tell the host, after a block, whether it may stop calling process;
+      // and, once there is a reason to, ask it to start again (any thread).
+      static clap_process_status
+                              sleep_or_continue(base_plugin& p);
+      static void             wake_host(base_plugin& p);
+
+      // clap.tail
+      static uint32_t         tail_get(clap_plugin_t const* p);
+
       // clap.audio-ports
       static uint32_t         ports_count(clap_plugin_t const* p
                                , bool is_input);
@@ -202,6 +212,7 @@ namespace cycfi::q_plug
       static void             on_fd(clap_plugin_t const* p, int fd
                                , clap_posix_fd_flags_t flags);
 
+      static clap_plugin_tail_t const          s_tail;
       static clap_plugin_audio_ports_t const   s_audio_ports;
       static clap_plugin_configurable_audio_ports_t const
                                                s_configurable_ports;
@@ -218,6 +229,7 @@ namespace cycfi::q_plug
       clap_host_gui_t const*  _host_gui = nullptr;
       clap_host_timer_support_t const* _host_timer = nullptr;
       clap_host_posix_fd_support_t const* _host_fd = nullptr;
+      std::atomic<bool>       _told_to_sleep = false;
       bool                    _counted = false;    // in live_instances
       clap_id                 _timer = CLAP_INVALID_ID;
       int                     _fd = -1;
@@ -280,6 +292,7 @@ namespace cycfi::q_plug
       auto id = parameters()[index].id();
       Q_PLUG_LOG(input, "edit {} = {}", id, value);
       _impl->push_edit({base_plugin_impl::edit::value, id, value});
+      base_plugin_impl::wake_host(*this);
    }
 
    void base_plugin::end_edit(int index)
@@ -498,8 +511,37 @@ namespace cycfi::q_plug
       if (changed && im._host)
          im._host->request_callback(im._host);
 
+      return sleep_or_continue(plug);
+   }
+
+   // The flag is set before the plugin is asked, so an edit made meanwhile
+   // either keeps the host going here, or sees the flag and wakes it.
+   clap_process_status base_plugin_impl::sleep_or_continue(base_plugin& p)
+   {
+      auto& told = impl(p)._told_to_sleep;
+      told = true;
+      if (p.can_sleep())
+         return CLAP_PROCESS_SLEEP;
+      told = false;
       return CLAP_PROCESS_CONTINUE;
    }
+
+   void base_plugin_impl::wake_host(base_plugin& p)
+   {
+      auto& im = impl(p);
+      if (im._host && im._told_to_sleep && !p.can_sleep())
+         im._host->request_process(im._host);
+   }
+
+   ////////////////////////////////////////////////////////////////////////////
+   // Impl: clap.tail
+   ////////////////////////////////////////////////////////////////////////////
+   uint32_t base_plugin_impl::tail_get(clap_plugin_t const* p)
+   {
+      return self(p).tail();
+   }
+
+   clap_plugin_tail_t const base_plugin_impl::s_tail = { tail_get };
 
    void const*
    base_plugin_impl::extension(clap_plugin_t const* p, char const* id)
@@ -513,6 +555,8 @@ namespace cycfi::q_plug
       }
       if (!std::strcmp(id, CLAP_EXT_NOTE_PORTS) && self(p).has_midi_input())
          return &s_note_ports;
+      if (!std::strcmp(id, CLAP_EXT_TAIL) && self(p).tail() != infinite_tail)
+         return &s_tail;
       if (!std::strcmp(id, CLAP_EXT_PARAMS))
          return &s_params;
       if (!std::strcmp(id, CLAP_EXT_STATE))
@@ -531,6 +575,7 @@ namespace cycfi::q_plug
    void base_plugin_impl::on_main_thread(clap_plugin_t const* p)
    {
       self(p).on_main_thread();
+      wake_host(self(p));
    }
 
    ////////////////////////////////////////////////////////////////////////////
@@ -771,6 +816,7 @@ namespace cycfi::q_plug
       auto& im = impl(plug);
       if (changed && im._host)
          im._host->request_callback(im._host);
+      wake_host(plug);
    }
 
    void base_plugin_impl::apply_event(base_plugin& plug
@@ -914,6 +960,7 @@ namespace cycfi::q_plug
       clap_istream_adapter in(stream);
       auto ok = self(p).load_state(in);
       Q_PLUG_LOG(app, "load state: {}", ok ? "ok" : "failed");
+      wake_host(self(p));
       return ok;
    }
 
