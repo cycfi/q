@@ -7,7 +7,9 @@
 #include <infra/catch.hpp>
 #include <q/support/literals.hpp>
 #include <q/fx/ladder.hpp>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <random>
 #include <type_traits>
 
@@ -239,4 +241,38 @@ TEST_CASE("Ladder: a two-pole Moog ladder from q::moog_cell")
    using ota4 = q::basic_ladder<q::ota_cell, 4>;
    CHECK(std::is_base_of_v<moog4, q::moog_ladder>);
    CHECK(std::is_base_of_v<ota4, q::ota_ladder>);
+}
+
+TEST_CASE("Ladder: a cutoff outside 0 to Nyquist stays bounded")
+{
+   // The peak output over n samples of a 0.5 sine, or infinity
+   auto peak = [](auto& f, int n)
+   {
+      float top = 0.0f;
+      for (int i = 0; i != n; ++i)
+      {
+         auto y = f(0.5f * std::sin(i * 0.05f));
+         if (!std::isfinite(y))
+            return std::numeric_limits<float>::infinity();
+         top = std::max(top, std::abs(y));
+      }
+      return top;
+   };
+
+   auto check = [&](auto f, q::frequency fc)
+   {
+      f.cutoff(fc, sps);
+      CHECK(peak(f, 48000) < 1.0f);
+      f.config(fc, sps, 0.5f);
+      CHECK(peak(f, 48000) < 1.0f);
+      f.cutoff(1_kHz, sps);
+      CHECK(peak(f, 48000) < 1.0f);
+   };
+
+   for (double fc : {-1e4, -480.0, -5.0, 0.0, 24000.0, 24480.0, 1e5})
+   {
+      INFO("fc = " << fc);
+      check(q::moog_ladder{1_kHz, sps, 0.5f}, q::frequency(fc));
+      check(q::ota_ladder{1_kHz, sps, 0.5f}, q::frequency(fc));
+   }
 }

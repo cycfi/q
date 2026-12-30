@@ -7,7 +7,9 @@
 #include <infra/catch.hpp>
 #include <q/support/literals.hpp>
 #include <q/fx/svf.hpp>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <random>
 
 namespace q = cycfi::q;
@@ -194,5 +196,35 @@ TEST_CASE("svf_modal_placement")
       INFO("f = " << f_hz << " Hz, tau = " << tau_s << " s"
          << ", estimated " << tau_est << " s");
       CHECK(tau_est == Approx(tau_s).epsilon(0.05));
+   }
+}
+
+TEST_CASE("A cutoff outside 0 to Nyquist stays bounded, and comes back")
+{
+   // The peak output over n samples of a 0.5 sine, or infinity
+   auto peak = [](q::svf& f, int n)
+   {
+      float top = 0.0f;
+      for (int i = 0; i != n; ++i)
+      {
+         auto y = f(0.5f * std::sin(i * 0.05f));
+         if (!std::isfinite(y))
+            return std::numeric_limits<float>::infinity();
+         top = std::max(top, std::abs(y));
+      }
+      return top;
+   };
+
+   for (double fc : {-1e4, -480.0, -5.0, 0.0, 24000.0, 24480.0, 1e5})
+   {
+      INFO("fc = " << fc);
+      q::svf made{q::frequency(fc), sps};
+      CHECK(peak(made, 48000) < 1.0f);
+
+      q::svf moved{1_kHz, sps};
+      moved.cutoff(q::frequency(fc), sps);
+      CHECK(peak(moved, 48000) < 1.0f);
+      moved.cutoff(1_kHz, sps);
+      CHECK(peak(moved, 48000) < 1.0f);
    }
 }

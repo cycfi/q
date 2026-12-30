@@ -108,7 +108,7 @@ namespace cycfi::q
       // Retune the cutoff (cheap: one tan, three mults, one divide).
       void cutoff(frequency f, float sps)
       {
-         _g = fast_tan(float(pi * as_double(f) / sps));
+         _g = fast_tan(float(pi * detail::below_nyquist(f, sps)));
          update();
       }
 
@@ -129,7 +129,7 @@ namespace cycfi::q
 
       void config(frequency f, float sps, double q)
       {
-         _g = fast_tan(float(pi * as_double(f) / sps));
+         _g = fast_tan(float(pi * detail::below_nyquist(f, sps)));
          _k = 1.0 / q;
          update();
       }

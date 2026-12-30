@@ -8,6 +8,7 @@
 
 #include <q/support/frequency.hpp>
 #include <q/support/period.hpp>
+#include <algorithm>
 
 namespace cycfi::q
 {
@@ -25,6 +26,16 @@ namespace cycfi::q
    constexpr float as_float(frequency f)
    {
       return f.rep;
+   }
+
+   namespace detail
+   {
+      // f as a fraction of sps, held from 0 to just under Nyquist, where
+      // tan(pi * f / sps), a filter's gain at its cutoff, has no limit.
+      constexpr double below_nyquist(frequency f, float sps)
+      {
+         return std::clamp(as_double(f) / sps, 0.0, 0.49999);
+      }
    }
 }
 

@@ -254,7 +254,7 @@ namespace cycfi::q
    template <typename Cell, std::size_t N>
    inline void basic_ladder<Cell, N>::cutoff(frequency f, float sps)
    {
-      auto g = fast_tan(float(pi * as_double(f) / sps));
+      auto g = fast_tan(float(pi * detail::below_nyquist(f, sps)));
       _G = g / (1.0 + g);
       derive();
    }
@@ -271,7 +271,7 @@ namespace cycfi::q
    template <typename Cell, std::size_t N>
    inline void basic_ladder<Cell, N>::config(frequency f, float sps, float r)
    {
-      auto g = fast_tan(float(pi * as_double(f) / sps));
+      auto g = fast_tan(float(pi * detail::below_nyquist(f, sps)));
       _G = g / (1.0 + g);
       _k = k_limit() * (r < 0.0f ? 0.0f : (r > 1.0f ? 1.0f : r));
       derive();
