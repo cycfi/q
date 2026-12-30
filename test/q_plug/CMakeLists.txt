@@ -91,6 +91,21 @@ if(TARGET q_plug-gain_clap AND TARGET q_plug-dexter_clap)
    set_property(TEST test_two_plugins PROPERTY SKIP_RETURN_CODE 77)
 endif()
 
+# The built plugins in a host that behaves as DAWs do. It needs no window.
+# See host_behavior.cpp.
+if(TARGET q_plug-gain_clap AND TARGET q_plug-delay_clap
+   AND TARGET q_plug-bender_clap)
+   add_executable(test_host_behavior host_behavior.cpp)
+   target_link_libraries(test_host_behavior PRIVATE
+      libq clap ${CMAKE_DL_LIBS})
+   target_compile_definitions(test_host_behavior PRIVATE
+      Q_PLUG_PRODUCTS="${CMAKE_BINARY_DIR}/products")
+   add_dependencies(test_host_behavior
+      q_plug-gain_clap q_plug-delay_clap q_plug-bender_clap)
+   add_test(NAME test_host_behavior COMMAND test_host_behavior)
+   set_property(TEST test_host_behavior PROPERTY TIMEOUT 300)
+endif()
+
 # The proxy test makes a real element, so it is the one unit test that
 # links Elements. It takes Elements' host sources the way a plugin does,
 # and stubs the plugin factories q_plug expects an implementation for.

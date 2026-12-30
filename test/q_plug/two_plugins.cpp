@@ -15,19 +15,13 @@
 #define CATCH_CONFIG_RUNNER
 #include <infra/catch.hpp>
 #include <clap/clap.h>
+#include "clap_file.hpp"
 #include "host_window.hpp"
 
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <string>
 #include <vector>
-
-#if defined(_WIN32)
-# include <windows.h>
-#else
-# include <dlfcn.h>
-#endif
 
 using namespace q_plug_test;
 
@@ -36,8 +30,7 @@ namespace
    struct plugin
    {
       std::string                         path;
-      void*                               lib = nullptr;
-      clap_plugin_entry_t const*          entry = nullptr;
+      clap_file                           file;
       clap_plugin_t const*                plug = nullptr;
       clap_plugin_gui_t const*            gui = nullptr;
       clap_plugin_timer_support_t const*  timer = nullptr;
@@ -45,61 +38,6 @@ namespace
       clap_id                             timer_id = CLAP_INVALID_ID;
       clap_window_t                       window{};
    };
-
-   // A built product, where QPlug puts it: in products, or products/CLAP
-   // on Windows. The lookup validate.sh makes.
-   std::string find_clap(char const* name)
-   {
-      std::string const dir = Q_PLUG_PRODUCTS;
-      for (auto sub : {"/", "/CLAP/"})
-      {
-         auto path = dir + sub + name + ".clap";
-         if (std::filesystem::exists(path))
-            return path;
-      }
-      return {};
-   }
-
-   // The library inside a .clap: the file itself on Windows and Linux, the
-   // binary inside the bundle on macOS.
-   std::string binary(std::string const& clap)
-   {
-#if defined(__APPLE__)
-      auto slash = clap.find_last_of('/');
-      auto stem = clap.substr(slash + 1, clap.size() - slash - 1 - 5);
-      return clap + "/Contents/MacOS/" + stem;
-#else
-      return clap;
-#endif
-   }
-
-   void* load_library(std::string const& path)
-   {
-#if defined(_WIN32)
-      return LoadLibraryA(path.c_str());
-#else
-      return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-#endif
-   }
-
-   void* symbol(void* lib, char const* name)
-   {
-#if defined(_WIN32)
-      return reinterpret_cast<void*>(
-         GetProcAddress(static_cast<HMODULE>(lib), name));
-#else
-      return dlsym(lib, name);
-#endif
-   }
-
-   void unload_library(void* lib)
-   {
-#if defined(_WIN32)
-      FreeLibrary(static_cast<HMODULE>(lib));
-#else
-      dlclose(lib);
-#endif
-   }
 
    // The host's timer, which a plugin's editor uses where the window
    // system has no thread of its own to deliver its events (X11).
@@ -121,18 +59,9 @@ namespace
 
    bool load(plugin& p)
    {
-      p.lib = load_library(binary(p.path));
-      if (!p.lib)
+      if (!p.file.open(p.path))
          return false;
-      p.entry = static_cast<clap_plugin_entry_t const*>(
-         symbol(p.lib, "clap_entry"));
-      if (!p.entry || !p.entry->init(p.path.c_str()))
-         return false;
-
-      auto factory = static_cast<clap_plugin_factory_t const*>(
-         p.entry->get_factory(CLAP_PLUGIN_FACTORY_ID));
-      if (!factory || factory->get_plugin_count(factory) == 0)
-         return false;
+      auto factory = p.file.factory;
       auto desc = factory->get_plugin_descriptor(factory, 0);
 
       p.host.clap_version = CLAP_VERSION;
@@ -185,10 +114,7 @@ namespace
    {
       if (p.plug)
          p.plug->destroy(p.plug);
-      if (p.entry)
-         p.entry->deinit();
-      if (p.lib)
-         unload_library(p.lib);
+      p.file.close();
       p = plugin{p.path};
    }
 
