@@ -8,6 +8,7 @@
 #include <q_io/audio_file.hpp>
 
 #include <cstdint>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -106,6 +107,46 @@ TEST_CASE("seek and restart move the read position, in samples")
    REQUIRE(wav.seek(596));
    std::vector<float> tail(10);
    CHECK(wav.read(tail) == 4);
+}
+
+TEST_CASE("position works in a compressed file")
+{
+   // Two blocks of IMA ADPCM silence. A mono block of 256 bytes is a 4 byte
+   // header, which holds the first sample, and two samples a byte: 505.
+   auto const path = "results/audio_file_ima.wav";
+   {
+      std::ofstream out{path, std::ios::binary};
+      auto text = [&](char const* s) { out.write(s, 4); };
+      auto word = [&](std::uint32_t v, int bytes)
+      {
+         for (int i = 0; i != bytes; ++i)
+            out.put(char(v >> (8 * i)));
+      };
+      text("RIFF"); word(4 + 28 + 8 + 512, 4); text("WAVE");
+      text("fmt "); word(20, 4);
+      word(0x11, 2); word(1, 2);                // IMA ADPCM, mono
+      word(44100, 4); word(22311, 4);
+      word(256, 2); word(4, 2);                 // block size, bits
+      word(2, 2); word(505, 2);
+      text("data"); word(512, 4);
+      for (int i = 0; i != 512; ++i)
+         out.put(0);
+   }
+
+   q::wav_reader wav{path};
+   REQUIRE(bool(wav));
+   CHECK(wav.length() == 1010);
+   CHECK(wav.position() == 0);
+
+   std::vector<float> buf(300);
+   CHECK(wav.read(buf) == 300);
+   CHECK(wav.position() == 300);
+   REQUIRE(wav.seek(700));
+   CHECK(wav.position() == 700);
+   REQUIRE(wav.seek(100));
+   CHECK(wav.position() == 100);
+   REQUIRE(wav.restart());
+   CHECK(wav.position() == 0);
 }
 
 TEST_CASE("A file that does not exist reads as nothing")

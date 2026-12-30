@@ -72,9 +72,14 @@ namespace cycfi::q
 
    std::uint64_t wav_reader::position()
    {
-      if (_wav)
-         return _wav->totalSampleCount - (_wav->bytesRemaining / _wav->bytesPerSample);
-      return 0;
+      if (!_wav)
+         return 0;
+
+      // A compressed sample is no whole number of bytes: dr_wav counts those
+      if (_wav->bytesPerSample == 0)
+         return _wav->compressed.iCurrentSample;
+      return _wav->totalSampleCount
+         - (_wav->bytesRemaining / _wav->bytesPerSample);
    }
 
    bool wav_reader::seek(std::uint64_t target)
