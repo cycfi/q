@@ -142,7 +142,7 @@ namespace cycfi::q
       if (_ratio != T(0) && master._step.rep != _master)
       {
          _master = master._step.rep;
-         _pi._step = phase{std::uint32_t(_master * _ratio), direct_unit};
+         _pi._step = detail::scaled_step(master._step, _ratio);
       }
       auto at = _pi;
       at._phase = at._phase + _mod;

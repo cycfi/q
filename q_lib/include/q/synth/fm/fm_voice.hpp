@@ -378,8 +378,7 @@ namespace cycfi::q
          _bend = std::exp2(semis / 12.0f);
       }
       if (_bend != 1.0f)
-         master._step = phase{
-            std::uint32_t(master._step.rep * _bend), direct_unit};
+         master._step = detail::scaled_step(master._step, _bend);
 
       // Amplitude: each operator's cut at the LFO's trough, in dB, by its
       // depth or the wheel's; nothing at all from one switched off

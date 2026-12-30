@@ -9,6 +9,7 @@
 #include <q/synth/fm/fm_operator.hpp>
 #include <q/synth/va/saw_osc.hpp>
 #include <q/synth/gen/envelope_gen.hpp>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -179,4 +180,23 @@ TEST_CASE("Any oscillator will do")
    q::phase_iterator ref{440_Hz, sps};
    for (std::size_t i = 0; i != n; ++i, ++master, ++ref)
       REQUIRE(op(master) == Approx(q::basic_saw(ref)).margin(1e-6));
+}
+
+TEST_CASE("An operator past the sample rate is silent, on every machine")
+{
+   auto check = [](auto op)
+   {
+      op.ratio(24);
+      op.envelope(instant(), sps);
+      op.attack();
+      auto peak = 0.0f;
+      for (auto y : render(op, 2093_Hz))        // 50 kHz
+         peak = std::max(peak, std::abs(y));
+      CHECK(peak < 0.001f);
+
+      // It sounds again once back in range
+      CHECK(freq(render(op, 20_Hz)) == Approx(480).margin(1));
+   };
+   check(op_t{});
+   check(q::basic_fm_operator<q::sin_osc, eg, float>{});
 }

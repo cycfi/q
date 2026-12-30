@@ -11,6 +11,7 @@
 #include <q/synth/va/saw_osc.hpp>
 #include <q/synth/va/square_osc.hpp>
 #include <q/synth/va/triangle_osc.hpp>
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -342,4 +343,26 @@ TEST_CASE("A held note takes a new patch's release level and fades")
    v.update({.algorithm = {q::fm_routing{1}, 1.0f, 0.0f}}, fading);
    render(v, 440_Hz, 4800);
    CHECK(!v.active());
+}
+
+TEST_CASE("A voice bent past the sample rate is silent, on every machine")
+{
+   q::basic_fm_voice<q::fm_operator> v{
+      {.algorithm = {q::fm_routing{1}, 1.0f, 0.0f}
+      , .lfo = {.rate = 1.0f}, .pitch_mod = 24.0f}, sps};
+   q::fm_note note;
+   note.op[0] = {1.0, {}, instant};
+   v.attack(note);
+
+   // Two octaves either way of 20 kHz: past 48 kHz for the LFO's crest, and
+   // the phase stands still there, so the output does too.
+   auto y = render(v, 20_kHz);
+   std::size_t longest = 0;
+   std::size_t run = 0;
+   for (std::size_t i = 1; i != y.size(); ++i)
+   {
+      run = y[i] == y[i-1]? run + 1 : 0;
+      longest = std::max(longest, run);
+   }
+   CHECK(longest > n / 10);
 }

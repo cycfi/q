@@ -127,6 +127,16 @@ namespace cycfi::q
             phase::end().rep :
             phase::scale<T> * frac;
       }
+
+      // step times ratio. A cycle or more a sample is past the sample rate
+      // and does not fit a phase: the result is then 0, standing still.
+      template <std::floating_point T>
+      constexpr phase scaled_step(phase step, T ratio)
+      {
+         auto const x = step.rep * ratio;
+         return phase{
+            x < phase::scale<T>? std::uint32_t(x) : 0u, direct_unit};
+      }
    }
 
    constexpr phase::phase(std::floating_point auto frac)
