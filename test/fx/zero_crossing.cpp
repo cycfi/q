@@ -160,3 +160,15 @@ TEST_CASE("zero_crossing_ex: height from zero, crossing from the edge")
    }
    CHECK(pulses == 3);
 }
+
+TEST_CASE("zero_crossing_ex: a period before the first edge is finite")
+{
+   q::zero_crossing_ex::info none;
+   CHECK(none.fractional_period(none) == 0.0f);
+
+   // From nothing to a real edge: the samples between them, still finite
+   auto zcx = q::zero_crossing_ex{0.2f};
+   for (int i = 0; i != 100; ++i)
+      zcx(0.5f * float(std::sin(i * 0.1)));
+   CHECK(std::isfinite(none.fractional_period(zcx.get_info())));
+}

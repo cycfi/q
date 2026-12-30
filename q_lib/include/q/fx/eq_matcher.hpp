@@ -53,6 +53,9 @@ namespace cycfi::q
 
       void                 update();
 
+      static constexpr float  min_level = 1e-6f;   // -120 dB
+      static constexpr float  max_gain = 1000.0f;  // 60 dB
+
       lattice_fir          _flatten;
       lattice_iir          _colour;
       std::vector<float>   _ka;     // the source's
@@ -128,7 +131,11 @@ namespace cycfi::q
    {
       for (std::size_t m = 0; m != _k.size(); ++m)
          _k[m] = _kb[m] + _amount * (_ka[m] - _kb[m]);
-      auto const ratio = _level_b / _level_a;
+
+      // A source fitted on silence has next to no level: hold it off 0 and
+      // limit the gain, or the next note comes out enormous.
+      auto const ratio =
+         std::min(_level_b / std::max(_level_a, min_level), max_gain);
       _gain = _amount == 1.0f ? ratio : std::pow(ratio, _amount);
    }
 }

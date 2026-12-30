@@ -158,17 +158,17 @@ namespace cycfi::q
 
    inline float zero_crossing_ex::info::fractional_period(info const& next) const
    {
-      // Get the start edge
+      // Get the start edge. An info with no edge yet has no slope.
       auto prev1 = _crossing.first;
       auto curr1 = _crossing.second;
       auto dy1 = curr1 - prev1;
-      auto dx1 = -prev1 / dy1;
+      auto dx1 = dy1 == 0.0f? 0.0f : -prev1 / dy1;
 
       // Get the next edge
       auto prev2 = next._crossing.first;
       auto curr2 = next._crossing.second;
       auto dy2 = curr2 - prev2;
-      auto dx2 = -prev2 / dy2;
+      auto dx2 = dy2 == 0.0f? 0.0f : -prev2 / dy2;
 
       // Calculate the fractional period
       auto result = next._leading_edge - _leading_edge;

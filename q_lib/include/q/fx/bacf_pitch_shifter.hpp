@@ -46,9 +46,9 @@ namespace cycfi::q
    // hurries, or turns around, so that a pick plays once. Crossfades are
    // half a jump (2 to 8 ms); no lag is under 1.25 crossfades or over 45 ms.
    //
-   // The ratio may change every sample. Going down, picks come out a
-   // millisecond behind the input. At rest the output is the input
-   // itself, bit for bit, and a pull-up splices from there.
+   // The ratio may change every sample, from 0.5 to 2 (never near 0). Going
+   // down, picks come out a millisecond behind the input. At rest the output
+   // is the input itself, bit for bit, and a pull-up splices from there.
    ////////////////////////////////////////////////////////////////////////////
    class bacf_pitch_shifter
    {

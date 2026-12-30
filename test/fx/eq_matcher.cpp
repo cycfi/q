@@ -190,3 +190,23 @@ TEST_CASE("eq_matcher: matches one instrument to another", "[eq]")
    INFO("from " << before << " dB to " << after << " dB");
    CHECK(after < 0.3 * before);
 }
+
+TEST_CASE("eq_matcher: a silent source has a limited gain", "[eq]")
+{
+   auto const flat = std::vector<float>(order, 0.0f);
+   for (float level : {0.0f, 1e-30f, 1e-10f})
+   {
+      for (float amount : {0.5f, 1.0f})
+      {
+         q::eq_matcher m{order};
+         m.amount(amount);
+         m.target(flat, 1.0f);
+         m.source(flat, level);
+         CHECK(std::abs(m(0.5f)) <= 0.5f * 1000.0f);
+
+         // Silence for both asks for nothing impossible either
+         m.target(flat, 0.0f);
+         CHECK(std::isfinite(m(0.5f)));
+      }
+   }
+}
