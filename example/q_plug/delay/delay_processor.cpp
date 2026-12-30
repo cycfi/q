@@ -4,6 +4,7 @@
    Distributed under the MIT License [ https://opensource.org/licenses/MIT ]
 =============================================================================*/
 #include "delay_processor.hpp"
+#include <algorithm>
 
 using namespace cycfi::q::literals;
 
@@ -50,7 +51,10 @@ void delay_processor::process(in_channels const& in, out_channels const& out)
    }
 }
 
+// The line is read before the new sample is pushed, so an index of i is a
+// delay of i + 1: one sample is the shortest.
 float delay_processor::delay_samples() const
 {
-   return float(as_double(_ctl.delay()) * sps());
+   auto const samples = float(as_double(_ctl.delay()) * sps());
+   return std::max(samples - 1.0f, 0.0f);
 }
