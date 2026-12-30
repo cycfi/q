@@ -124,3 +124,37 @@ TEST_CASE("biquad: copy assignable")
       CHECK(a(0.5f) == ref(0.5f));
    CHECK(a() == ref());
 }
+
+TEST_CASE("biquad: a bandwidth works from 0 Hz to Nyquist")
+{
+   constexpr auto sps = 48000.0f;
+   auto finite = [](q::biquad& bq)
+   {
+      bool ok = true;
+      for (int i = 0; i != 1000; ++i)
+         ok = ok && std::isfinite(bq(0.5f * std::sin(i * 0.05f)));
+      return ok;
+   };
+
+   for (double width : {0.1, 1.0, 4.0, 10.0})
+   {
+      for (double f : {0.0, 1.0, 23976.0, 23990.0, 23999.9, 24000.0})
+      {
+         INFO("width = " << width << " f = " << f);
+         auto const bw = q::bw{width};
+         auto const fc = q::frequency(f);
+
+         q::peaking peaking{6.0, fc, sps, bw};
+         CHECK(finite(peaking));
+         peaking.config(6.0, 1_kHz, sps, bw);
+         CHECK(finite(peaking));
+
+         q::bandpass_csg csg{fc, sps, bw};
+         CHECK(finite(csg));
+         q::bandpass_cpg cpg{fc, sps, bw};
+         CHECK(finite(cpg));
+         q::notch notch{fc, sps, bw};
+         CHECK(finite(notch));
+      }
+   }
+}

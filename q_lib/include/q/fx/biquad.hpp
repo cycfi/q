@@ -9,6 +9,7 @@
 #include <q/support/base.hpp>
 #include <q/support/frequency.hpp>
 #include <q/support/literals.hpp>
+#include <algorithm>
 #include <cmath>
 
 namespace cycfi::q
@@ -83,10 +84,16 @@ namespace cycfi::q
           , cos(std::cos(omega))
          {}
 
+         // omega / sin has no value at 0 Hz, and grows without bound near
+         // Nyquist. The largest alpha keeps the poles inside the unit
+         // circle in single precision.
          config_biquad(frequency f, float sps, bw _bw)
-          : config_biquad(f, sps)
+          : config_biquad(
+               frequency(std::clamp(as_double(f), 1e-6*sps, 0.499*sps)), sps)
          {
-            alpha = sin * std::sinh(std::log(2.0) / 2.0 * _bw.val * omega / sin);
+            constexpr double max_alpha = 1e5;
+            auto const x = std::log(2.0) / 2.0 * _bw.val * omega / sin;
+            alpha = std::min(sin * std::sinh(x), max_alpha);
          }
 
          config_biquad(frequency f, float sps, double q)
