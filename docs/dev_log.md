@@ -11,6 +11,32 @@ commits; the feature branches they first cited were squash-merged and no
 longer resolve. The full text before the trim: `git show
 308ddccb:docs/dev_log.md`.
 
+## 2026-12-31
+
+**TL;DR** v1.6.2 lets a QPlug plugin run in more than one channel layout,
+and Q Bender in stereo.
+
+`5c2cc4ec`: a host can ask a plugin for a channel layout other than the one
+it starts in, and a processor says which it can run in with `accepts`. The
+default accepts only its own layout, so existing plugins are unchanged.
+
+`2355dc15`: Q Bender ran in mono. On a stereo track, Nuendo gave it the left
+side and passed the right through, reported by lulu. It now runs in stereo
+or mono, with a shifter and a formant corrector for each channel; the bend
+and the learned formants are shared.
+
+`eb3e8ca4`: the pitch shifter's splice search compares squares instead of
+taking square roots, except one for each candidate in the jump search.
+
+`1f4ee6c1`: once a VST3's output was flagged silent, the clap-wrapper never
+cleared the flag. Seen in a small test host, not in a DAW.
+
+Verified with Q Bender beta 4, built from these fixes: the VST3 in Cubase 15
+on the Mac and on Windows, where both sides of a stereo track follow a
+recorded bend within 0.03 semitone, and on a mono track on the Mac; the
+VST3 in REAPER on Windows; the Audio Unit in Logic. Not yet confirmed in
+Nuendo.
+
 ## 2026-12-30
 
 **TL;DR** v1.6.1 fixes the pitch shifter going silent, or crashing, after a

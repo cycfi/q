@@ -3,6 +3,23 @@
 High-level, user-facing changes only. For the day-to-day detail, see
 `docs/dev_log.md` (internal, not part of this file).
 
+## v1.6.2 (2026-12-31)
+
+**QPlug: a plugin can run in more than one channel layout.** A plugin ran
+only in the layout it declared, so one instance could not serve both mono
+and stereo tracks. A processor can now accept other layouts the host asks
+for, by overriding `accepts`. A plugin that does not override it runs as
+before. See "Channel Layout" in the processor reference.
+
+**Q Bender runs in stereo**, and in mono on a mono track. On a stereo track
+it processed only the left side, and passed the right through.
+
+**VST3 plugins no longer flag their output as silent when it is not.** Once
+set, the flag stayed set, and a host that trusts it could drop the sound.
+
+**BACF Pitch Shifter: the splice search takes fewer square roots.** The
+sound is the same.
+
 ## v1.6.1 (2026-12-30)
 
 **BACF Pitch Shifter: silence or a crash after a bend in near-silence.**
