@@ -1104,6 +1104,8 @@ call it.</p>
 {
    std::uint32_t           inputs;
    std::uint32_t           outputs;
+
+   bool                    operator==(channel_config const&amp;) const = default;
 };
 
 class processor : public q::audio_stream_base
@@ -1113,6 +1115,7 @@ public:
    using channel_config = cycfi::q_plug::channel_config;
 
    virtual channel_config  channels() const;
+   virtual bool            accepts(channel_config config) const;
 
    std::uint32_t           sps() const;
    std::uint32_t           max_frames() const;
@@ -1151,8 +1154,14 @@ writing <code>out</code>. Called on the audio thread.</p>
 </dd>
 <dt class="hdlist1"><code>channel_config channels() const override;</code> </dt>
 <dd>
-<p>The number of input and output channels. Stereo in and stereo out
-unless overridden. Example: <code>{0, 2}</code> for an instrument.</p>
+<p>The number of input and output channels to start with. Stereo in and
+stereo out unless overridden. Example: <code>{0, 2}</code> for an instrument.</p>
+</dd>
+<dt class="hdlist1"><code>bool accepts(channel_config config) const override;</code> </dt>
+<dd>
+<p>Whether the processor can run in <code>config</code>, a layout the host asks for.
+Only the one <code>channels</code> returns, unless overridden. An override accepts
+that one too. See <a href="#_channel_layout">Channel Layout</a>.</p>
 </dd>
 <dt class="hdlist1"><code>void activate() override;</code> </dt>
 <dd>
@@ -1202,16 +1211,43 @@ leaves <code>in</code> unread. See the <a href="../../reference/support/audio_st
 <div class="sect2">
 <h3 id="_channel_layout"><a class="anchor" href="#_channel_layout"></a>Channel Layout</h3>
 <div class="paragraph">
-<p>A plugin has one channel layout, on one main port each way. QPlug declares
-a port of one channel to the host as mono and a port of two as stereo; a
-port of more than two has no spatial layout. A side with no channels has
-no port at all. An instrument has no audio input:</p>
+<p>A plugin has one main port each way, and <code>channels</code> gives the number of
+channels on each. QPlug declares a port of one channel to the host as mono
+and a port of two as stereo; a port of more than two has no spatial layout.
+A side with no channels has no port at all. An instrument has no audio
+input:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">   // An instrument: no audio in, stereo out.
    channel_config       channels() const override { return {0, 2}; }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>The host can ask for another layout, such as mono for a mono track. A
+processor that can run in more than one overrides <code>accepts</code>. This one
+starts in stereo, and runs in mono too:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-c++ hljs" data-lang="c++">   channel_config       channels() const override { return {2, 2}; }
+
+   bool                 accepts(channel_config config) const override
+   {
+      return config == channel_config{1, 1}
+         || config == channel_config{2, 2};
+   }</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>process</code> is given the channels of the layout in use, so <code>in.size()</code> and
+<code>out.size()</code> tell which one it is. The host changes the layout only while
+the plugin is deactivated, and it stays put until the next activation.</p>
+</div>
+<div class="paragraph">
+<p>A processor that filters or delays the sound needs that state once for
+each channel. The <code>bender</code> example keeps a pitch shifter and a formant
+corrector per channel, and shares the bend between them.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1394,9 +1430,9 @@ accessible member functions, member variables, and types of its base class.</p>
 <dd>
 <p>Object of a type derived from <code>processor</code>.</p>
 </dd>
-<dt class="hdlist1"><code>c</code>                  </dt>
+<dt class="hdlist1"><code>c</code>, <code>d</code>             </dt>
 <dd>
-<p>Object of type <code>channel_config</code>.</p>
+<p>Objects of type <code>channel_config</code>.</p>
 </dd>
 </dl>
 </div>
@@ -1460,6 +1496,11 @@ accessible member functions, member variables, and types of its base class.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>c.outputs</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Get the number of output channels.</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>std::uint32_t</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>c == d</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Compare two layouts.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>bool</code></p></td>
 </tr>
 </tbody>
 </table>
